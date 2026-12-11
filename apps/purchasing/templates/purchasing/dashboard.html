@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block title %}Compras e Inventario — Fábrica ERP{% endblock %}
+
+{% block extra_css %}
+<style>
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 820px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+  .debt-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-left: 4px solid var(--accent);
+    margin-bottom: 18px;
+  }
+  .debt-val {
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #92400e;
+  }
+  .quick-setup {
+    margin-bottom: 20px;
+  }
+  .quick-setup summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 13.5px;
+    color: var(--ink);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .quick-setup summary::-webkit-details-marker {
+    display: none;
+  }
+  .mini-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 600px) {
+    .mini-row { grid-template-columns: 1fr; }
+  }
+  .section-title {
+    margin: 22px 0 10px;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .num-col {
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Compras, Proveedores e Insumos</h1>
+    <div class="subtitle">Crea proveedores e insumos, registra compras y controla saldos e inventario sin salir de aquí.</div>
+  </div>
+</div>
+
+{% if messages %}
+  {% for m in messages %}
+    <div class="card" style="margin-bottom:14px; border-left:4px solid #16a34a; padding:12px 16px;">
+      {{ m }}
+    </div>
+  {% endfor %}
+{% endif %}
+
+<div class="card debt-banner">
+  <div>
+    <div style="font-size:12px; color:var(--muted);">Saldo total pendiente por pagar a proveedores</div>
+    <div style="font-size:12.5px; color:var(--muted); margin-top:2px;">Suma de saldos activos en cuentas de insumos</div>
+  </div>
+  <div class="debt-val">{{ total_debt|cop }}</div>
+</div>
+
+{% if is_admin %}
+<details class="card quick-setup" {% if not suppliers or not supplies %}open{% endif %}>
+  <summary>
+    <span>+ Crear nuevo proveedor o nuevo insumo (sin entrar al Panel Admin)</span>
+    <span style="font-size:12px; color:var(--accent);">Abrir / Cerrar</span>
+  </summary>
+
+  <div class="grid-2" style="margin-top: 16px; margin-bottom: 0;">
+    <form method="post" style="border-top: 1px solid var(--line); padding-top: 14px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_supplier">
+      <h4 style="margin:0 0 8px;">Nuevo proveedor</h4>
+
+      <label>Nombre del proveedor</label>
+      <input type="text" name="name" placeholder="Ej. Telas Medellín / Tornillería" required>
+
+      <label>Teléfono / WhatsApp</label>
+      <input type="text" name="phone" placeholder="Ej. 3001234567">
+
+      <div style="margin-top:14px;">
+        <button type="submit" class="btn-primary">Guardar proveedor</button>
+      </div>
+    </form>
+
+    <form method="post" style="border-top: 1px solid var(--line); padding-top: 14px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_supply">
+      <h4 style="margin:0 0 8px;">Nuevo insumo</h4>
+
+      <label>Nombre del insumo</label>
+      <input type="text" name="name" placeholder="Ej. Tela microfibra negra / Tornillo 2 pulgadas" required>
+
+      <div class="mini-row">
+        <div>
+          <label>Unidad de medida</label>
+          <input type="text" name="unit_name" value="unidad" placeholder="unidad, metro, rollo...">
+        </div>
+        <div>
+          <label>Unidades por paquete</label>
+          <input type="number" name="pack_size" step="0.01" min="0.01" value="1">
+        </div>
+      </div>
+
+      <label>Stock mínimo de alerta</label>
+      <input type="number" name="min_stock" step="0.01" min="0" value="5">
+
+      <div style="margin-top:14px;">
+        <button type="submit" class="btn-primary">Guardar insumo</button>
+      </div>
+    </form>
+  </div>
+</details>
+
+<div class="grid-2">
+  <form method="post" class="card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_purchase">
+    <h3 style="margin-top:0;">Registrar compra de insumos</h3>
+
+    <label>Proveedor</label>
+    <select name="supplier" required>
+      {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}
+    </select>
+
+    <label>Insumo</label>
+    <select name="supply" id="id_purchase_supply" required>
+      {% for sp in supplies %}
+        <option value="{{ sp.id }}" data-pack-size="{{ sp.pack_size }}">
+          {{ sp.name }} ({{ sp.unit_name }})
+        </option>
+      {% endfor %}
+    </select>
+
+    <div class="mini-row">
+      <div>
+        <label>Cantidad de paquetes / lotes</label>
+        <input type="number" name="packs_quantity" step="0.01" min="0.01" value="1" required>
+      </div>
+      <div>
+        <label>Unidades por paquete</label>
+        <input type="number" name="units_per_pack" id="id_units_per_pack" step="0.01" min="0.01" value="1" required>
+      </div>
+    </div>
+
+    <label>Precio por paquete ($)</label>
+    <input type="number" name="pack_price" step="1" min="0" required>
+
+    <label>Observaciones</label>
+    <input type="text" name="notes" placeholder="Opcional">
+
+    <div style="margin-top:14px;">
+      <button type="submit" class="btn-primary">Guardar compra</button>
+    </div>
+  </form>
+
+  <form method="post" class="card">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="create_payment">
+    <h3 style="margin-top:0;">Registrar abono a proveedor</h3>
+
+    <label>Proveedor</label>
+    <select name="supplier" required>
+      {% for s in suppliers %}<option value="{{ s.id }}">{{ s.name }} (Debe: {{ s.pending_balance|cop }})</option>{% endfor %}
+    </select>
+
+    <label>Monto del abono ($)</label>
+    <input type="number" name="amount" step="1" min="1" required>
+
+    <label>Medio de pago</label>
+    <input type="text" name="payment_method" value="Transferencia / Efectivo">
+
+    <label>Notas</label>
+    <input type="text" name="notes" placeholder="Opcional">
+
+    <div style="margin-top:14px;">
+      <button type="submit" class="btn-primary">Registrar abono</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+<h2 class="section-title">Proveedores y saldos</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Proveedor</th>
+        <th>Teléfono</th>
+        <th>Total comprado</th>
+        <th>Total abonado</th>
+        <th>Saldo pendiente</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in suppliers %}
+      <tr>
+        <td><strong>{{ s.name }}</strong></td>
+        <td>{{ s.phone|default:"-" }}</td>
+        <td class="num-col">{{ s.total_purchased|cop }}</td>
+        <td class="num-col">{{ s.total_paid|cop }}</td>
+        <td class="num-col"><strong>{{ s.pending_balance|cop }}</strong></td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5" style="text-align:center; color:var(--muted); padding:20px;">
+          Aún no hay proveedores registrados. Usa la sección superior "+ Crear nuevo proveedor o nuevo insumo".
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="section-title">Inventario de insumos</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Insumo</th>
+        <th>Stock actual</th>
+        <th>Paquete</th>
+        <th>Último precio paquete</th>
+        <th>Costo unitario</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for sp in supplies %}
+      <tr>
+        <td><strong>{{ sp.name }}</strong></td>
+        <td><span class="pill">{{ sp.stock_quantity }} {{ sp.unit_name }}</span></td>
+        <td>{{ sp.pack_size }} {{ sp.unit_name }}</td>
+        <td class="num-col">{{ sp.last_pack_price|cop }}</td>
+        <td class="num-col">{{ sp.unit_cost|cop }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5" style="text-align:center; color:var(--muted); padding:20px;">
+          Aún no hay insumos registrados. Usa la sección superior "+ Crear nuevo proveedor o nuevo insumo".
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const supplySelect = document.getElementById("id_purchase_supply");
+  const unitsPerPackInput = document.getElementById("id_units_per_pack");
+
+  function syncPackSize() {
+    if (!supplySelect || !unitsPerPackInput) return;
+    const opt = supplySelect.options[supplySelect.selectedIndex];
+    if (opt && opt.dataset.packSize) {
+      unitsPerPackInput.value = opt.dataset.packSize;
+    }
+  }
+
+  supplySelect?.addEventListener("change", syncPackSize);
+  syncPackSize();
+</script>
+{% endblock %}

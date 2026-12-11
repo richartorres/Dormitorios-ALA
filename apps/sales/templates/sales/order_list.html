@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block title %}Pedidos — Fábrica ERP{% endblock %}
+
+{% block extra_css %}
+<style>
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .kpi-card.primary {
+    border-left: 4px solid var(--accent);
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .kpi-val {
+    font-size: 23px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-card.primary .kpi-val {
+    color: #92400e;
+  }
+  .kpi-sub {
+    margin-top: 5px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .filter-bar {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+  }
+  .filter-field {
+    min-width: 150px;
+    flex: 1 1 155px;
+  }
+  .filter-field label {
+    margin-top: 0;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .filter-field select,
+  .filter-field input {
+    height: 36px;
+    padding: 6px 10px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .filter-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .filter-actions .btn-primary,
+  .filter-actions .btn-ghost {
+    height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    font-size: 13px;
+  }
+  .filter-status {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .orders-table th {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .orders-table td {
+    padding: 13px 12px;
+    vertical-align: middle;
+  }
+  .num-col {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .sub-line {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .status-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin: 0;
+  }
+  .status-form select {
+    width: auto;
+    min-width: 132px;
+    height: 34px;
+    padding: 4px 8px;
+    font-size: 13px;
+    margin-top: 0;
+  }
+  .status-form .btn-primary {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
+  }
+  .pdf-link {
+    height: 34px;
+    padding: 0 11px;
+    font-size: 12.5px;
+    color: var(--ink);
+    border-color: var(--line);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>{% if is_admin %}Pedidos y Ventas{% else %}Mis Pedidos y Ventas{% endif %}</h1>
+    <div class="subtitle">
+      {% if is_admin %}
+        Seguimiento global de pedidos, ganancias por venta, estados y facturas PDF.
+      {% else %}
+        Tus pedidos registrados, estado actual, ganancias netas y facturas PDF.
+      {% endif %}
+    </div>
+  </div>
+  <div style="display:flex; gap:8px; flex-wrap:wrap;">
+    <a class="btn-primary" href="{% url 'sales:order_create' %}">+ Nuevo pedido</a>
+    {% if is_admin %}
+      <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);" href="/admin/">Panel Admin</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card" style="margin-bottom: 18px;">
+  <form method="get" class="filter-bar">
+    <div class="filter-field">
+      <label for="id_scope">Bandeja</label>
+      <select id="id_scope" name="scope">
+        <option value="active" {% if scope == "active" %}selected{% endif %}>Activos (en proceso)</option>
+        <option value="closed" {% if scope == "closed" %}selected{% endif %}>Historial (cerrados)</option>
+        <option value="all" {% if scope == "all" %}selected{% endif %}>Todos los pedidos</option>
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="id_period">Período</label>
+      <select id="id_period" name="period">
+        <option value="all" {% if period == "all" %}selected{% endif %}>Todo el historial</option>
+        <option value="today" {% if period == "today" %}selected{% endif %}>Hoy</option>
+        <option value="week" {% if period == "week" %}selected{% endif %}>Esta semana</option>
+        <option value="month" {% if period == "month" %}selected{% endif %}>Este mes</option>
+        <option value="last_month" {% if period == "last_month" %}selected{% endif %}>Mes anterior</option>
+        <option value="year" {% if period == "year" %}selected{% endif %}>Este año</option>
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="id_status">Estado específico</label>
+      <select id="id_status" name="status">
+        <option value="">Todos los estados</option>
+        {% for val, label in statuses %}
+          <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="filter-field">
+      <label for="id_start_date">Desde</label>
+      <input id="id_start_date" type="date" name="start_date" value="{{ start_date|date:'Y-m-d'|default:'' }}">
+    </div>
+
+    <div class="filter-field">
+      <label for="id_end_date">Hasta</label>
+      <input id="id_end_date" type="date" name="end_date" value="{{ end_date|date:'Y-m-d'|default:'' }}">
+    </div>
+
+    <div class="filter-actions">
+      <button type="submit" class="btn-primary">Filtrar</button>
+      <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);" href="{% url 'sales:order_list' %}">Limpiar</a>
+    </div>
+  </form>
+
+  <div class="filter-status">
+    Vista: <strong>{{ scope_label|default:"Activos (en proceso)" }}</strong>
+    · Período activo: <strong>{{ period_label|default:"Todo el historial" }}</strong>
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card primary">
+    <div class="kpi-label">Total vendido (productos)</div>
+    <div class="kpi-val">{{ total_sold|cop }}</div>
+    <div class="kpi-sub">{{ orders_count }} pedido{{ orders_count|pluralize }} · {{ units_sold }} unidad{{ units_sold|pluralize:"es" }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">{% if is_admin %}Ganancia vendedores{% else %}Mi ganancia neta{% endif %}</div>
+    <div class="kpi-val">{{ total_seller_profit|cop }}</div>
+    <div class="kpi-sub">Utilidad neta de la vista</div>
+  </div>
+  {% if is_admin %}
+  <div class="kpi-card">
+    <div class="kpi-label">Monto fábrica</div>
+    <div class="kpi-val">{{ total_factory|cop }}</div>
+    <div class="kpi-sub">Valor base de producción</div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="table-wrap">
+  <table class="orders-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Cliente / Barrio</th>
+        <th>Producto</th>
+        {% if is_admin %}<th>Vendedor</th>{% endif %}
+        <th>Total a cobrar</th>
+        <th>{% if is_admin %}Ganancia vendedor{% else %}Mi ganancia{% endif %}</th>
+        <th>Estado</th>
+        <th>Factura</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for order in orders %}
+      <tr>
+        <td class="num-col"><strong>#{{ order.id }}</strong></td>
+        <td>
+          <strong>{{ order.customer_name }}</strong><br>
+          <span class="sub-line">{{ order.neighborhood }} — {{ order.address }}</span>
+          {% if order.notes %}<br><span class="sub-line">Nota: {{ order.notes }}</span>{% endif %}
+        </td>
+        <td>
+          {% for item in order.items.all %}
+            <div>{{ item.quantity }}x {{ item.display_name }}</div>
+          {% endfor %}
+        </td>
+        {% if is_admin %}<td>{{ order.seller.username }}</td>{% endif %}
+        <td class="num-col">
+          <strong>{{ order.grand_total|cop }}</strong><br>
+          <span class="sub-line">Dom: {{ order.delivery_fee|cop }}</span>
+        </td>
+        <td class="num-col"><strong>{{ order.seller_profit_total|cop }}</strong></td>
+        <td>
+          {% if is_admin %}
+            <form method="post" action="{% url 'sales:order_update_status' order.id %}" class="status-form">
+              {% csrf_token %}
+              <select name="status">
+                {% for val, label in statuses %}
+                  <option value="{{ val }}" {% if order.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              <button type="submit" class="btn-primary">Guardar</button>
+            </form>
+          {% else %}
+            <span class="pill {% if order.status == 'ENTREGADO' %}done{% endif %}">{{ order.get_status_display }}</span>
+          {% endif %}
+        </td>
+        <td>
+          <a class="btn-ghost pdf-link" href="{% url 'sales:order_invoice_pdf' order.id %}" target="_blank">PDF</a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="{% if is_admin %}8{% else %}7{% endif %}" style="text-align:center; color:var(--muted); padding:24px;">
+          {% if is_admin %}
+            Aún no hay pedidos registrados para este filtro.
+          {% else %}
+            Aún no tienes pedidos registrados para este filtro.
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

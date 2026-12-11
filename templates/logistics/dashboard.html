@@ -1,0 +1,325 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block title %}Entregas y Contra Entrega — Fábrica ERP{% endblock %}
+
+{% block extra_css %}
+<style>
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 15px 18px;
+  }
+  .kpi-card.primary {
+    border-left: 4px solid var(--accent);
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi-card.primary .kpi-val {
+    color: #92400e;
+  }
+  .filter-bar {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .filter-field {
+    min-width: 155px;
+    flex: 1 1 170px;
+  }
+  .filter-field label {
+    margin-top: 0;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .filter-field select {
+    height: 36px;
+    padding: 6px 10px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .filter-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .filter-actions .btn-primary,
+  .filter-actions .btn-ghost {
+    height: 36px;
+    padding: 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    font-size: 13px;
+  }
+  .logistics-table th {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .logistics-table td {
+    padding: 13px 12px;
+    vertical-align: middle;
+  }
+  .num-col {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .sub-meta {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .delivery-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+  .delivery-form select,
+  .delivery-form input[type="number"] {
+    height: 34px;
+    padding: 4px 8px;
+    font-size: 13px;
+    margin-top: 0;
+  }
+  .delivery-form select[name="courier"] {
+    width: 140px;
+  }
+  .delivery-form select[name="status"] {
+    width: 155px;
+  }
+  .delivery-form input[name="collected_amount"] {
+    width: 115px;
+    font-variant-numeric: tabular-nums;
+  }
+  .btn-fill-total {
+    height: 34px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-fill-total:hover {
+    border-color: var(--accent);
+    color: #92400e;
+  }
+  .liq-check {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+    padding: 0 4px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .liq-check input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .delivery-form .btn-primary {
+    height: 34px;
+    padding: 0 13px;
+    font-size: 12.5px;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Logística y liquidación contra entrega</h1>
+    <div class="subtitle">Control de despacho, recaudo real en la entrega y liquidación de fletes al domiciliario[cite: 8].</div>
+  </div>
+</div>
+
+{% if messages %}
+  {% for m in messages %}
+    <div class="card" style="margin-bottom:14px; border-left:4px solid #16a34a; padding:12px 16px;">
+      {{ m }}
+    </div>
+  {% endfor %}
+{% endif %}
+
+<div class="kpi-grid">
+  <div class="kpi-card primary">
+    <div class="kpi-label">Recaudo registrado (vista)</div>
+    <div class="kpi-val">{{ total_collected|cop }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Fletes por liquidar (vista)</div>
+    <div class="kpi-val">{{ unsettled_courier_total|cop }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Entregas pendientes</div>
+    <div class="kpi-val">{{ pending_deliveries_count }}</div>
+  </div>
+</div>
+
+<form method="get" class="filter-bar card" style="padding: 14px 16px;">
+  <div class="filter-field">
+    <label for="id_filter_courier">Domiciliario</label>
+    <select id="id_filter_courier" name="courier">
+      <option value="">Todos</option>
+      <option value="unassigned" {% if selected_courier == "unassigned" %}selected{% endif %}>Sin asignar</option>
+      {% for c in couriers %}
+        <option value="{{ c.id }}" {% if selected_courier == c.id|stringformat:"s" %}selected{% endif %}>
+          {{ c.get_username }}
+        </option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="filter-field">
+    <label for="id_filter_status">Estado de entrega</label>
+    <select id="id_filter_status" name="status">
+      <option value="">Todos los estados</option>
+      {% for val, label in status_choices %}
+        <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+
+  <div class="filter-field">
+    <label for="id_filter_settled">Liquidación flete</label>
+    <select id="id_filter_settled" name="settled">
+      <option value="">Todos</option>
+      <option value="pending" {% if selected_settled == "pending" %}selected{% endif %}>Por liquidar</option>
+      <option value="yes" {% if selected_settled == "yes" %}selected{% endif %}>Liquidados</option>
+    </select>
+  </div>
+
+  <div class="filter-actions">
+    <button type="submit" class="btn-primary">Filtrar</button>
+    <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);" href="{% url 'logistics:dashboard' %}">Limpiar</a>
+  </div>
+</form>
+
+<div class="table-wrap">
+  <table class="logistics-table">
+    <thead>
+      <tr>
+        <th>Pedido</th>
+        <th>Cliente / Sector</th>
+        <th>Total pedido</th>
+        <th>Gestión de entrega y recaudo</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      {% with o=row.order d=row.delivery %}
+      <tr>
+        <td class="num-col"><strong>#{{ o.id }}</strong></td>
+        <td>
+          <strong>{{ o.customer_name }}</strong><br>
+          <span class="sub-meta">{{ o.neighborhood }} — {{ o.address }}</span>
+          {% if o.notes %}<br><span class="sub-meta">Nota: {{ o.notes }}</span>{% endif %}
+        </td>
+        <td class="num-col">
+          <strong>{{ o.grand_total|cop }}</strong><br>
+          <span class="sub-meta">Dom: {{ o.delivery_fee|cop }} | Pago dom: {{ o.courier_fee|cop }}</span>
+        </td>
+        <td>
+          <form method="post" class="delivery-form">
+            {% csrf_token %}
+            <input type="hidden" name="order_id" value="{{ o.id }}">
+
+            <select name="courier" title="Domiciliario">
+              <option value="">-- Domiciliario --</option>
+              {% for c in couriers %}
+                <option value="{{ c.id }}" {% if d and d.courier_id == c.id %}selected{% endif %}>{{ c.get_username }}</option>
+              {% endfor %}
+            </select>
+
+            <select name="status" title="Estado de entrega">
+              {% for val, label in status_choices %}
+                <option value="{{ val }}" {% if row.current_status == val %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+
+            <input
+              type="number"
+              name="collected_amount"
+              step="100"
+              min="0"
+              value="{{ row.collected_val|floatformat:0 }}"
+              title="Recaudo real ($)"
+            >
+
+            <button
+              type="button"
+              class="btn-fill-total js-fill-total"
+              data-total="{{ o.grand_total|floatformat:0 }}"
+              title="Copiar total del pedido al recaudo"
+            >
+              = Total
+            </button>
+
+            <label class="liq-check" title="Marcar transporte como liquidado">
+              <input type="checkbox" name="courier_settled" {% if row.is_settled %}checked{% endif %}>
+              Liq.
+            </label>
+
+            <button type="submit" class="btn-primary">Guardar</button>
+          </form>
+        </td>
+      </tr>
+      {% endwith %}
+      {% empty %}
+      <tr>
+        <td colspan="4" style="text-align:center; color:var(--muted); padding:22px;">
+          No hay entregas para este filtro.
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest(".js-fill-total");
+    if (!btn) return;
+    const form = btn.closest("form");
+    const input = form?.querySelector('input[name="collected_amount"]');
+    if (input && btn.dataset.total !== undefined) {
+      input.value = btn.dataset.total;
+    }
+  });
+</script>
+{% endblock %}

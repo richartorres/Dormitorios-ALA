@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block title %}Resumen Financiero — Fábrica ERP{% endblock %}
+
+{% block extra_css %}
+<style>
+  .summary-container {
+    width: 100%;
+  }
+  .group-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+    margin: 4px 0 10px;
+  }
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+  .grid-4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 1080px) {
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 760px) {
+    .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .kpi.primary {
+    border-left: 4px solid var(--accent);
+  }
+  .kpi-label {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .kpi-val {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .kpi.primary .kpi-val {
+    color: #92400e;
+  }
+  .kpi-sub {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .filter-bar {
+    display: flex;
+    gap: 14px;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .filter-fields {
+    display: flex;
+    gap: 14px;
+    align-items: flex-end;
+    flex: 1 1 520px;
+    flex-wrap: wrap;
+  }
+  .filter-field {
+    flex: 1 1 160px;
+    min-width: 150px;
+  }
+  .filter-field label {
+    margin-top: 0;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+  .filter-field input,
+  .filter-field select {
+    width: 100%;
+    height: 38px;
+    padding: 6px 10px;
+    box-sizing: border-box;
+  }
+  .filter-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .filter-actions .btn-primary,
+  .filter-actions .btn-ghost {
+    height: 38px;
+    padding: 0 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    font-size: 13px;
+  }
+  .filter-status {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="summary-container">
+  <div class="page-header">
+    <div>
+      <h1>Resumen Financiero</h1>
+      <div class="subtitle">Lectura rápida de ventas, producción, recaudo y compromisos de la fábrica.</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom: 22px;">
+    <form method="get" class="filter-bar" id="summaryFilterForm">
+      <div class="filter-fields">
+        <div class="filter-field">
+          <label for="id_period">Período</label>
+          <select id="id_period" name="period">
+            <option value="all" {% if period == "all" %}selected{% endif %}>Todo el historial</option>
+            <option value="today" {% if period == "today" %}selected{% endif %}>Hoy</option>
+            <option value="week" {% if period == "week" %}selected{% endif %}>Esta semana</option>
+            <option value="month" {% if period == "month" %}selected{% endif %}>Este mes</option>
+            <option value="last_month" {% if period == "last_month" %}selected{% endif %}>Mes anterior</option>
+            <option value="year" {% if period == "year" %}selected{% endif %}>Este año</option>
+            <option value="custom" {% if period == "custom" %}selected{% endif %}>Rango personalizado</option>
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <label for="id_start_date">Desde</label>
+          <input id="id_start_date" type="date" name="start_date"
+                 value="{{ start_date|date:'Y-m-d'|default:'' }}"
+                 max="{{ today|date:'Y-m-d' }}">
+        </div>
+
+        <div class="filter-field">
+          <label for="id_end_date">Hasta</label>
+          <input id="id_end_date" type="date" name="end_date"
+                 value="{{ end_date|date:'Y-m-d'|default:'' }}"
+                 max="{{ today|date:'Y-m-d' }}">
+        </div>
+      </div>
+
+      <div class="filter-actions">
+        <button type="submit" class="btn-primary">Filtrar</button>
+        <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);"
+           href="{% url 'core:summary' %}">
+          Limpiar
+        </a>
+        <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);"
+           href="{% url 'core:summary_pdf' %}?period={{ period }}&start_date={{ start_date|date:'Y-m-d'|default:'' }}&end_date={{ end_date|date:'Y-m-d'|default:'' }}"
+           target="_blank">
+          PDF
+        </a>
+      </div>
+    </form>
+
+    <div class="filter-status">
+      Período consultado: <strong>{{ period_label|default:"Todo el historial" }}</strong>
+    </div>
+  </div>
+
+  <div class="group-title">Ventas y producción</div>
+  <div class="grid-3">
+    <div class="kpi primary">
+      <div class="kpi-label">Ventas del período (productos)</div>
+      <div class="kpi-val">{{ gross_sales|cop }}</div>
+      <div class="kpi-sub">Total bruto en pedidos válidos</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Valor fábrica</div>
+      <div class="kpi-val">{{ factory_total|cop }}</div>
+      <div class="kpi-sub">Base de fábrica en ventas del período</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Ganancia neta vendedores</div>
+      <div class="kpi-val">{{ seller_profit_total|cop }}</div>
+      <div class="kpi-sub">Comisión/utilidad de ventas del período</div>
+    </div>
+  </div>
+
+  <div class="group-title">Caja, logística y costos</div>
+  <div class="grid-4">
+    <div class="kpi">
+      <div class="kpi-label">Recaudado contra entrega</div>
+      <div class="kpi-val">{{ collected_total|cop }}</div>
+      <div class="kpi-sub">Cobros confirmados en entregas</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Domicilios por liquidar</div>
+      <div class="kpi-val">{{ unsettled_courier_total|cop }}</div>
+      <div class="kpi-sub">Fletes pendientes de pago</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Deuda pendiente proveedores</div>
+      <div class="kpi-val">{{ suppliers_debt|cop }}</div>
+      <div class="kpi-sub">Saldo actual por pagar en insumos</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Mano de obra (OP terminadas)</div>
+      <div class="kpi-val">{{ labor_total|cop }}</div>
+      <div class="kpi-sub">Costo de fabricación completada</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const periodSelect = document.getElementById("id_period");
+  const startDateInput = document.getElementById("id_start_date");
+  const endDateInput = document.getElementById("id_end_date");
+
+  if (periodSelect && startDateInput && endDateInput) {
+    periodSelect.addEventListener("change", () => {
+      if (periodSelect.value !== "custom") {
+        startDateInput.value = "";
+        endDateInput.value = "";
+      }
+    });
+
+    const handleManualDateChange = () => {
+      if (startDateInput.value || endDateInput.value) {
+        periodSelect.value = "custom";
+      }
+    };
+
+    startDateInput.addEventListener("change", handleManualDateChange);
+    endDateInput.addEventListener("change", handleManualDateChange);
+  }
+</script>
+{% endblock %}

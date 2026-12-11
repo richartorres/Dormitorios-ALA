@@ -1,0 +1,170 @@
+{% load erp_tags %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    @page {
+      size: letter;
+      margin: 26px 28px;
+    }
+    body {
+      font-family: Helvetica, Arial, sans-serif;
+      font-size: 10.5px;
+      color: #14171c;
+      margin: 0;
+      padding: 0;
+    }
+    .header-box {
+      background-color: #14171c;
+      color: #ffffff;
+      padding: 14px 18px;
+      border-bottom: 4px solid #d97706;
+    }
+    .header-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .header-table td {
+      border: none;
+      padding: 0;
+      color: #ffffff;
+      vertical-align: middle;
+    }
+    .brand {
+      font-size: 16px;
+      font-weight: bold;
+    }
+    .accent {
+      color: #f59e0b;
+    }
+    .meta-box {
+      background-color: #fef3c7;
+      border: 1px solid #fde68a;
+      color: #78350f;
+      padding: 8px 12px;
+      margin-top: 12px;
+      font-size: 10px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #14171c;
+      margin: 16px 0 8px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 4px;
+    }
+    .metrics-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .metrics-table th {
+      background-color: #14171c;
+      color: #ffffff;
+      font-size: 9.5px;
+      text-transform: uppercase;
+      padding: 8px 10px;
+      text-align: left;
+      border: 1px solid #14171c;
+    }
+    .metrics-table th.num,
+    .metrics-table td.num {
+      text-align: right;
+    }
+    .metrics-table td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e5e7eb;
+      border-left: 1px solid #f3f4f6;
+      border-right: 1px solid #f3f4f6;
+    }
+    .metrics-table tr:nth-child(even) td {
+      background-color: #fafafa;
+    }
+    .footer-note {
+      margin-top: 22px;
+      padding-top: 8px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 9px;
+      color: #6b7280;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="header-box">
+    <table class="header-table">
+      <tr>
+        <td>
+          <div style="font-size:9px; text-transform:uppercase; letter-spacing:1px; color:#d1d5db;">Control financiero y operativo</div>
+          <div class="brand">FÁBRICA <span class="accent">ERP</span> — REPORTE DE CIERRE</div>
+        </td>
+        <td style="text-align:right; font-size:10px; color:#e5e7eb;">
+          Generado: {{ generated_at|date:"Y-m-d H:i" }}
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="meta-box">
+    <strong>Período consultado:</strong> {{ period_label }}
+  </div>
+
+  <div class="section-title">Ventas y producción del período</div>
+  <table class="metrics-table">
+    <thead>
+      <tr>
+        <th>Concepto</th>
+        <th class="num" style="width:150px;">Valor</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Ventas del período (productos)</td>
+        <td class="num"><strong>{{ gross_sales|cop }}</strong></td>
+      </tr>
+      <tr>
+        <td>Valor fábrica</td>
+        <td class="num">{{ factory_total|cop }}</td>
+      </tr>
+      <tr>
+        <td>Ganancia neta vendedores</td>
+        <td class="num">{{ seller_profit_total|cop }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="section-title">Caja, logística y costos</div>
+  <table class="metrics-table">
+    <thead>
+      <tr>
+        <th>Concepto</th>
+        <th class="num" style="width:150px;">Valor</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Recaudado contra entrega</td>
+        <td class="num">{{ collected_total|cop }}</td>
+      </tr>
+      <tr>
+        <td>Domicilios por liquidar</td>
+        <td class="num">{{ unsettled_courier_total|cop }}</td>
+      </tr>
+      <tr>
+        <td>Deuda pendiente proveedores</td>
+        <td class="num">{{ suppliers_debt|cop }}</td>
+      </tr>
+      <tr>
+        <td>Mano de obra (OP terminadas)</td>
+        <td class="num">{{ labor_total|cop }}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="footer-note">
+    Reporte interno de control administrativo y contable generado por Fábrica ERP. Este documento es un soporte de gestión y seguimiento; no sustituye comprobantes fiscales oficiales ni facturación electrónica emitida ante la DIAN.
+  </div>
+</body>
+</html>

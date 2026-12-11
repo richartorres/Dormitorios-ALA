@@ -1,0 +1,529 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block title %}Nuevo Pedido - Fábrica ERP{% endblock %}
+
+{% block extra_css %}
+<style>
+  .order-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .order-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+  .form-section {
+    padding-bottom: 18px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .form-section:last-of-type {
+    border-bottom: none;
+    margin-bottom: 0;
+    padding-bottom: 0;
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .section-badge {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    background: #fef3c7;
+    color: #92400e;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .field-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  @media (max-width: 640px) {
+    .field-row {
+      grid-template-columns: 1fr;
+    }
+  }
+  .lines-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 10px;
+  }
+  .product-line-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 105px auto;
+    gap: 10px;
+    align-items: end;
+    background: var(--bg, #f9fafb);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .extra-line-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) 90px repeat(2, minmax(110px, 1fr)) auto;
+    gap: 10px;
+    align-items: end;
+    background: var(--bg, #f9fafb);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  @media (max-width: 780px) {
+    .product-line-row,
+    .extra-line-row {
+      grid-template-columns: 1fr;
+    }
+  }
+  .line-label {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    margin-bottom: 4px;
+    margin-top: 0;
+  }
+  .line-actions-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .btn-mini {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-remove {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-remove:hover {
+    color: #991b1b;
+    border-color: #fca5a5;
+  }
+  .form-footer {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .side-panel {
+    position: sticky;
+    top: 20px;
+  }
+  .metric-line {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .metric-line:last-child {
+    border-bottom: none;
+  }
+  .metric-line span {
+    color: var(--muted);
+  }
+  .metric-line strong {
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .diff-ok { color: var(--ok-ink); }
+  .diff-warn { color: #b45309; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Registrar Nuevo Pedido</h1>
+    <div class="subtitle">Combina productos del catálogo, agrega extras libres y registra los datos de entrega.</div>
+  </div>
+  <a class="btn-ghost" style="color:var(--ink); border-color:var(--line); text-decoration:none; background:var(--surface);" href="{% url 'sales:order_list' %}">← Volver a pedidos</a>
+</div>
+
+<div class="order-layout">
+  <form method="post" class="card" style="padding: 22px;" id="orderForm">
+    {% csrf_token %}
+
+    <div class="form-section">
+      <div class="section-head">
+        <span class="section-badge">1</span>
+        <span>Tipo de Venta, Productos y Extras</span>
+      </div>
+
+      <div class="field-row" style="margin-bottom: 12px;">
+        <div>
+          <label for="id_sale_type">Tipo de venta</label>
+          {% if is_admin %}
+            <select id="id_sale_type" name="sale_type">
+              {% for val, label in sale_types %}
+                <option value="{{ val }}" {% if val == default_sale_type %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          {% else %}
+            <input type="hidden" name="sale_type" value="{{ default_sale_type }}">
+            <input type="text" value="Venta por revendedor / vendedor" disabled>
+          {% endif %}
+        </div>
+      </div>
+
+      <label style="margin-top: 0;">Productos del catálogo</label>
+      <div class="lines-stack" id="productLinesContainer">
+        <div class="product-line-row">
+          <div>
+            <label class="line-label">Producto (medida / color)</label>
+            <select name="product_id[]" class="js-product-select">
+              <option value="">-- Seleccionar producto (opcional si agregas extra) --</option>
+              {% for p in products %}
+                <option
+                  value="{{ p.id }}"
+                  data-public-price="{{ p.public_price }}"
+                  data-reseller-price="{{ p.reseller_price }}"
+                >
+                  {{ p }} — Rev: {{ p.reseller_price|cop }} | Púb: {{ p.public_price|cop }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="line-label">Cantidad</label>
+            <input type="number" name="quantity[]" class="js-product-qty" min="1" value="1">
+          </div>
+          <button type="button" class="btn-remove js-remove-line" title="Quitar línea">✕</button>
+        </div>
+      </div>
+
+      <div class="line-actions-bar">
+        <button type="button" class="btn-ghost btn-mini" style="color:var(--ink); border-color:var(--line);" id="addProductLineBtn">
+          + Agregar otro producto
+        </button>
+        <button type="button" class="btn-ghost btn-mini" style="color:var(--ink); border-color:var(--line);" id="addExtraLineBtn">
+          + Agregar extra / detalle libre
+        </button>
+      </div>
+
+      <div id="extraLinesWrapper" style="margin-top: 14px;">
+        <label style="margin-top: 0;">Ítems libres / extras (ej. 2 patas extra, almohadas, ajustes)</label>
+        <div class="lines-stack" id="extraLinesContainer"></div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="section-head">
+        <span class="section-badge">2</span>
+        <span>Datos del Cliente y Entrega</span>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label for="id_customer_name">Nombre del cliente</label>
+          <input id="id_customer_name" type="text" name="customer_name" placeholder="Nombre completo" required>
+        </div>
+        <div>
+          <label for="id_customer_phone">Teléfono</label>
+          <input id="id_customer_phone" type="text" name="customer_phone" placeholder="Ej. 3001234567" required>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label for="id_neighborhood">Barrio / Sector</label>
+          <input id="id_neighborhood" type="text" name="neighborhood" placeholder="Ej. Niquía / París" required>
+        </div>
+        <div>
+          <label for="id_address">Dirección / Piso / Apto</label>
+          <input id="id_address" type="text" name="address" placeholder="Calle / Carrera / Piso / Apto" required>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="section-head">
+        <span class="section-badge">3</span>
+        <span>Domicilio y Observaciones</span>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label for="id_delivery_fee">Valor del domicilio cobrado al cliente ($)</label>
+          <input type="number" id="id_delivery_fee" name="delivery_fee" min="0" step="100" value="0">
+        </div>
+        <div>
+          <label for="id_courier_fee">Pago al domiciliario / flete ($)</label>
+          <input type="number" id="id_courier_fee" name="courier_fee" min="0" step="100" value="0">
+        </div>
+      </div>
+
+      <label for="id_notes">Observaciones</label>
+      <textarea id="id_notes" name="notes" rows="2" placeholder="Detalles de entrega, color, medidas, piso o acuerdos..."></textarea>
+    </div>
+
+    <div class="form-footer">
+      <a class="btn-ghost" style="color:var(--ink); border-color:var(--line); text-decoration:none;" href="{% url 'sales:order_list' %}">Cancelar</a>
+      <button type="submit" class="btn-primary" style="padding: 10px 18px;">Guardar pedido</button>
+    </div>
+  </form>
+
+  <aside class="card side-panel" style="padding: 20px; border-top: 3px solid var(--accent);">
+    <div style="font-size:12px; text-transform:uppercase; letter-spacing:0.6px; color:var(--accent); font-weight:700; margin-bottom:4px;">
+      Resumen y Control de Flete
+    </div>
+    <h3 style="margin:0 0 12px; font-size:16px;">Cálculo estimado</h3>
+
+    <div class="metric-line">
+      <span>Subtotal ítems</span>
+      <strong id="preview_items_total">$0</strong>
+    </div>
+    <div class="metric-line">
+      <span>Total a cobrar</span>
+      <strong id="preview_grand_total">$0</strong>
+    </div>
+    <div class="metric-line">
+      <span>Ganancia estimada</span>
+      <strong id="preview_profit" class="diff-ok">$0</strong>
+    </div>
+    <div class="metric-line">
+      <span>Domicilio cliente</span>
+      <strong id="preview_delivery">$0</strong>
+    </div>
+    <div class="metric-line">
+      <span>Pago domiciliario</span>
+      <strong id="preview_courier">$0</strong>
+    </div>
+    <div class="metric-line">
+      <span>Diferencia de flete</span>
+      <strong id="preview_diff" class="diff-ok">$0</strong>
+    </div>
+
+    <p class="subtitle" style="margin-top:14px; line-height:1.45;">
+      Puedes combinar varios productos y agregar extras puntuales (como patas o almohadas). Si el flete supera lo cobrado al cliente, la diferencia descuenta la ganancia neta al guardar.
+    </p>
+  </aside>
+</div>
+
+<template id="productLineTemplate">
+  <div class="product-line-row">
+    <div>
+      <label class="line-label">Producto (medida / color)</label>
+      <select name="product_id[]" class="js-product-select">
+        <option value="">-- Seleccionar producto --</option>
+        {% for p in products %}
+          <option
+            value="{{ p.id }}"
+            data-public-price="{{ p.public_price }}"
+            data-reseller-price="{{ p.reseller_price }}"
+          >
+            {{ p }} — Rev: {{ p.reseller_price|cop }} | Púb: {{ p.public_price|cop }}
+          </option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="line-label">Cantidad</label>
+      <input type="number" name="quantity[]" class="js-product-qty" min="1" value="1">
+    </div>
+    <button type="button" class="btn-remove js-remove-line" title="Quitar línea">✕</button>
+  </div>
+</template>
+
+<template id="extraLineTemplate">
+  <div class="extra-line-row">
+    <div>
+      <label class="line-label">Concepto / extra libre</label>
+      <input type="text" name="extra_description[]" class="js-extra-desc" placeholder="Ej. 2 patas extra / almohadas">
+    </div>
+    <div>
+      <label class="line-label">Cant.</label>
+      <input type="number" name="extra_quantity[]" class="js-extra-qty" min="1" value="1">
+    </div>
+    <div>
+      <label class="line-label">Venta c/u ($)</label>
+      <input type="number" name="extra_sale_price[]" class="js-extra-sale" min="0" step="100" value="0">
+    </div>
+    <div>
+      <label class="line-label">Fábrica c/u ($)</label>
+      <input type="number" name="extra_factory_price[]" class="js-extra-factory" min="0" step="100" value="0">
+    </div>
+    <button type="button" class="btn-remove js-remove-line" title="Quitar extra">✕</button>
+  </div>
+</template>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const productLinesContainer = document.getElementById("productLinesContainer");
+  const extraLinesContainer = document.getElementById("extraLinesContainer");
+  const productLineTemplate = document.getElementById("productLineTemplate");
+  const extraLineTemplate = document.getElementById("extraLineTemplate");
+  const addProductLineBtn = document.getElementById("addProductLineBtn");
+  const addExtraLineBtn = document.getElementById("addExtraLineBtn");
+
+  const deliveryInput = document.getElementById("id_delivery_fee");
+  const courierInput = document.getElementById("id_courier_fee");
+
+  const previewItemsTotal = document.getElementById("preview_items_total");
+  const previewGrandTotal = document.getElementById("preview_grand_total");
+  const previewProfit = document.getElementById("preview_profit");
+  const previewDelivery = document.getElementById("preview_delivery");
+  const previewCourier = document.getElementById("preview_courier");
+  const previewDiff = document.getElementById("preview_diff");
+
+  let courierEditedManually = false;
+
+  function formatCOP(val) {
+    const num = Number(val) || 0;
+    return "$" + num.toLocaleString("es-CO", { maximumFractionDigits: 0 });
+  }
+
+  function updateSummaryPreview() {
+    let itemsTotal = 0;
+    let grossProfit = 0;
+
+    productLinesContainer?.querySelectorAll(".product-line-row").forEach((row) => {
+      const select = row.querySelector(".js-product-select");
+      const qtyInput = row.querySelector(".js-product-qty");
+      const opt = select?.options[select.selectedIndex];
+      if (!opt || !opt.value) return;
+
+      const qty = Math.max(1, Number(qtyInput?.value) || 1);
+      const pubPrice = Number(opt.dataset.publicPrice) || 0;
+      const resPrice = Number(opt.dataset.resellerPrice) || 0;
+
+      itemsTotal += pubPrice * qty;
+      grossProfit += (pubPrice - resPrice) * qty;
+    });
+
+    extraLinesContainer?.querySelectorAll(".extra-line-row").forEach((row) => {
+      const desc = (row.querySelector(".js-extra-desc")?.value || "").trim();
+      const qty = Math.max(1, Number(row.querySelector(".js-extra-qty")?.value) || 1);
+      const salePrice = Math.max(0, Number(row.querySelector(".js-extra-sale")?.value) || 0);
+      const factoryPrice = Math.max(0, Number(row.querySelector(".js-extra-factory")?.value) || 0);
+
+      if (!desc && salePrice === 0 && factoryPrice === 0) return;
+
+      itemsTotal += salePrice * qty;
+      grossProfit += (salePrice - factoryPrice) * qty;
+    });
+
+    const delVal = Math.max(0, Number(deliveryInput?.value) || 0);
+    const couVal = Math.max(0, Number(courierInput?.value) || 0);
+
+    const diff = delVal - couVal;
+    const shortfall = diff < 0 ? Math.abs(diff) : 0;
+    const netProfit = grossProfit - shortfall;
+    const grandTotal = itemsTotal + delVal;
+
+    if (previewItemsTotal) previewItemsTotal.textContent = formatCOP(itemsTotal);
+    if (previewGrandTotal) previewGrandTotal.textContent = formatCOP(grandTotal);
+    if (previewProfit) {
+      previewProfit.textContent = (netProfit < 0 ? "-" : "") + formatCOP(Math.abs(netProfit));
+      previewProfit.className = netProfit < 0 ? "diff-warn" : "diff-ok";
+    }
+    if (previewDelivery) previewDelivery.textContent = formatCOP(delVal);
+    if (previewCourier) previewCourier.textContent = formatCOP(couVal);
+    if (previewDiff) {
+      previewDiff.textContent = (diff < 0 ? "-" : "") + formatCOP(Math.abs(diff));
+      previewDiff.className = diff < 0 ? "diff-warn" : "diff-ok";
+    }
+  }
+
+  addProductLineBtn?.addEventListener("click", () => {
+    if (!productLineTemplate || !productLinesContainer) return;
+    const clone = productLineTemplate.content.cloneNode(true);
+    productLinesContainer.appendChild(clone);
+    updateSummaryPreview();
+  });
+
+  addExtraLineBtn?.addEventListener("click", () => {
+    if (!extraLineTemplate || !extraLinesContainer) return;
+    const clone = extraLineTemplate.content.cloneNode(true);
+    extraLinesContainer.appendChild(clone);
+    updateSummaryPreview();
+  });
+
+  document.addEventListener("click", (event) => {
+    const removeBtn = event.target.closest(".js-remove-line");
+    if (!removeBtn) return;
+    const row = removeBtn.closest(".product-line-row, .extra-line-row");
+    if (!row) return;
+
+    if (row.classList.contains("product-line-row")) {
+      const remaining = productLinesContainer?.querySelectorAll(".product-line-row").length || 0;
+      if (remaining <= 1) {
+        const sel = row.querySelector(".js-product-select");
+        const qty = row.querySelector(".js-product-qty");
+        if (sel) sel.value = "";
+        if (qty) qty.value = "1";
+        updateSummaryPreview();
+        return;
+      }
+    }
+
+    row.remove();
+    updateSummaryPreview();
+  });
+
+  document.addEventListener("input", (event) => {
+    if (
+      event.target.matches(
+        ".js-product-select, .js-product-qty, .js-extra-desc, .js-extra-qty, .js-extra-sale, .js-extra-factory"
+      )
+    ) {
+      updateSummaryPreview();
+    }
+  });
+
+  document.addEventListener("change", (event) => {
+    if (event.target.matches(".js-product-select")) {
+      updateSummaryPreview();
+    }
+  });
+
+  if (courierInput && deliveryInput) {
+    courierInput.addEventListener("input", () => {
+      courierEditedManually = true;
+      updateSummaryPreview();
+    });
+
+    deliveryInput.addEventListener("input", () => {
+      if (!courierEditedManually) {
+        courierInput.value = deliveryInput.value;
+      }
+      updateSummaryPreview();
+    });
+  }
+
+  updateSummaryPreview();
+</script>
+{% endblock %}

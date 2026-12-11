@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block title %}Iniciar Sesión — Fábrica ERP{% endblock %}
+
+{% block extra_css %}
+<style>
+  .login-wrap {
+    min-height: calc(100vh - 150px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 410px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--accent);
+    border-radius: 10px;
+    padding: 30px 28px;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06);
+  }
+  .login-eyebrow {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--accent);
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .login-title {
+    margin: 0 0 6px;
+    font-size: 23px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .login-subtitle {
+    margin: 0 0 22px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .login-alert {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-left: 4px solid #dc2626;
+    color: #991b1b;
+    padding: 10px 12px;
+    border-radius: 7px;
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+  .field-group {
+    margin-bottom: 16px;
+  }
+  .field-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+  .login-card input[type="text"],
+  .login-card input[type="password"] {
+    width: 100%;
+    height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    font-size: 14px;
+    color: var(--ink);
+    background: #ffffff;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .login-card input[type="text"]:focus,
+  .login-card input[type="password"]:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
+  }
+  .password-box {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .password-box input {
+    padding-right: 42px;
+  }
+  .toggle-pass-btn {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 30px;
+    height: 30px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .toggle-pass-btn:hover {
+    color: var(--ink);
+    background: #f3f4f6;
+  }
+  .toggle-pass-btn:focus {
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+  }
+  .login-submit {
+    width: 100%;
+    height: 42px;
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 4px;
+    cursor: pointer;
+  }
+  .login-footer {
+    margin-top: 18px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: center;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="login-wrap">
+  <div class="login-card">
+    <div class="login-eyebrow">Fábrica &amp; Taller</div>
+    <h1 class="login-title">Iniciar sesión</h1>
+    <p class="login-subtitle">Accede a tu panel según tu rol.</p>
+
+    {% if form.errors %}
+      <div class="login-alert">
+        Usuario o contraseña incorrectos. Verifica tus datos e inténtalo de nuevo.
+      </div>
+    {% endif %}
+
+    <form method="post" id="loginForm" novalidate>
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+
+      <div class="field-group">
+        <label class="field-label" for="{{ form.username.id_for_label }}">Usuario</label>
+        {{ form.username }}
+      </div>
+
+      <div class="field-group" style="margin-bottom: 20px;">
+        <label class="field-label" for="{{ form.password.id_for_label }}">Contraseña</label>
+        <div class="password-box">
+          {{ form.password }}
+          <button
+            type="button"
+            class="toggle-pass-btn"
+            id="togglePassword"
+            aria-label="Mostrar contraseña"
+            aria-pressed="false"
+            title="Mostrar contraseña"
+          >
+            <svg id="eyeOpenIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg id="eyeClosedIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:none;">
+              <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+              <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+              <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
+              <line x1="1" y1="1" x2="23" y2="23"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-primary login-submit" id="loginSubmitBtn">Entrar</button>
+    </form>
+
+    <div class="login-footer">
+      Acceso restringido al personal autorizado de Fábrica ERP.
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    const form = document.getElementById("loginForm");
+    const submitBtn = document.getElementById("loginSubmitBtn");
+    const passwordInput = document.querySelector('#loginForm input[type="password"], #loginForm input[name="password"]');
+    const toggleBtn = document.getElementById("togglePassword");
+    const eyeOpen = document.getElementById("eyeOpenIcon");
+    const eyeClosed = document.getElementById("eyeClosedIcon");
+
+    if (passwordInput) {
+      passwordInput.setAttribute("autocomplete", "current-password");
+    }
+
+    if (toggleBtn && passwordInput) {
+      toggleBtn.addEventListener("click", function () {
+        const isHidden = passwordInput.getAttribute("type") === "password";
+        passwordInput.setAttribute("type", isHidden ? "text" : "password");
+        toggleBtn.setAttribute("aria-pressed", String(isHidden));
+        const label = isHidden ? "Ocultar contraseña" : "Mostrar contraseña";
+        toggleBtn.setAttribute("aria-label", label);
+        toggleBtn.setAttribute("title", label);
+        if (eyeOpen && eyeClosed) {
+          eyeOpen.style.display = isHidden ? "none" : "block";
+          eyeClosed.style.display = isHidden ? "block" : "none";
+        }
+      });
+    }
+
+    if (form && submitBtn) {
+      form.addEventListener("submit", function () {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Ingresando...";
+      });
+    }
+  })();
+</script>
+{% endblock %}

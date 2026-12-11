@@ -1,0 +1,279 @@
+{% load erp_tags %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    @page {
+      size: letter;
+      margin: 28px 32px;
+    }
+    body {
+      font-family: Helvetica, Arial, sans-serif;
+      font-size: 11px;
+      color: #14171c;
+      margin: 0;
+      padding: 0;
+    }
+    .header-box {
+      background-color: #14171c;
+      color: #ffffff;
+      padding: 16px 20px;
+      border-bottom: 4px solid #d97706;
+    }
+    .header-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .header-table td {
+      border: none;
+      padding: 0;
+      vertical-align: middle;
+      color: #ffffff;
+    }
+    .brand-title {
+      font-size: 17px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    .brand-accent {
+      color: #f59e0b;
+    }
+    .doc-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #d1d5db;
+    }
+    .doc-number {
+      font-size: 18px;
+      font-weight: bold;
+      color: #ffffff;
+      text-align: right;
+    }
+    .meta-strip {
+      background-color: #fef3c7;
+      border: 1px solid #fde68a;
+      padding: 8px 14px;
+      margin-top: 14px;
+      font-size: 10.5px;
+      color: #78350f;
+    }
+    .info-grid {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 10px 0;
+      margin: 14px -10px 0 -10px;
+    }
+    .info-card {
+      background-color: #f9fafb;
+      border: 1px solid #e5e7eb;
+      padding: 10px 12px;
+      vertical-align: top;
+      width: 50%;
+    }
+    .info-title {
+      font-size: 9.5px;
+      font-weight: bold;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #6b7280;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 4px;
+    }
+    .info-row {
+      margin-bottom: 4px;
+      line-height: 1.35;
+    }
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+    .items-table th {
+      background-color: #14171c;
+      color: #ffffff;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 9px 10px;
+      text-align: left;
+      border: 1px solid #14171c;
+    }
+    .items-table th.num,
+    .items-table td.num {
+      text-align: right;
+    }
+    .items-table th.center,
+    .items-table td.center {
+      text-align: center;
+    }
+    .items-table td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #e5e7eb;
+      border-left: 1px solid #f3f4f6;
+      border-right: 1px solid #f3f4f6;
+      vertical-align: top;
+    }
+    .items-table tr:nth-child(even) td {
+      background-color: #fafafa;
+    }
+    .bottom-wrap {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 16px;
+    }
+    .bottom-wrap td {
+      vertical-align: top;
+      border: none;
+      padding: 0;
+    }
+    .notes-box {
+      width: 55%;
+      padding-right: 14px;
+    }
+    .notes-card {
+      background-color: #f9fafb;
+      border-left: 3px solid #d97706;
+      border-top: 1px solid #e5e7eb;
+      border-right: 1px solid #e5e7eb;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 10px 12px;
+      min-height: 64px;
+    }
+    .totals-box {
+      width: 45%;
+    }
+    .totals-table {
+      width: 100%;
+      border-collapse: collapse;
+      border: 1px solid #e5e7eb;
+    }
+    .totals-table td {
+      padding: 7px 10px;
+      border-bottom: 1px solid #e5e7eb;
+      font-size: 11px;
+    }
+    .totals-table td.label {
+      color: #4b5563;
+    }
+    .totals-table td.val {
+      text-align: right;
+      font-weight: bold;
+    }
+    .totals-table tr.grand-total td {
+      background-color: #14171c;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: bold;
+      border-bottom: none;
+      padding: 9px 10px;
+    }
+    .totals-table tr.grand-total td.val {
+      color: #fbbf24;
+    }
+    .footer-note {
+      margin-top: 24px;
+      padding-top: 10px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 9.5px;
+      color: #6b7280;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="header-box">
+    <table class="header-table">
+      <tr>
+        <td>
+          <div class="doc-label">Documento de despacho y cobro</div>
+          <div class="brand-title">FÁBRICA <span class="brand-accent">ERP</span> — REMISIÓN DE PEDIDO</div>
+        </td>
+        <td class="doc-number">
+          <div class="doc-label" style="text-align:right;">Consecutivo</div>
+          <div>Pedido #{{ order.id }}</div>
+        </td>
+      </tr>
+    </table>
+  </div>
+
+  <div class="meta-strip">
+    <strong>Estado:</strong> {{ order.get_status_display }} &nbsp;|&nbsp;
+    <strong>Tipo de venta:</strong> {{ order.get_sale_type_display }} &nbsp;|&nbsp;
+    <strong>Asesor / Vendedor:</strong> {{ order.seller.get_full_name|default:order.seller.username }}
+  </div>
+
+  <table class="info-grid">
+    <tr>
+      <td class="info-card">
+        <div class="info-title">Datos del cliente</div>
+        <div class="info-row"><strong>Nombre:</strong> {{ order.customer_name }}</div>
+        <div class="info-row"><strong>Teléfono:</strong> {{ order.customer_phone }}</div>
+      </td>
+      <td class="info-card">
+        <div class="info-title">Destino de entrega</div>
+        <div class="info-row"><strong>Barrio / Sector:</strong> {{ order.neighborhood }}</div>
+        <div class="info-row"><strong>Dirección:</strong> {{ order.address }}</div>
+      </td>
+    </tr>
+  </table>
+
+  <table class="items-table">
+    <thead>
+      <tr>
+        <th>Producto / Referencia</th>
+        <th class="center" style="width:65px;">Cant.</th>
+        <th class="num" style="width:105px;">V. Unitario</th>
+        <th class="num" style="width:115px;">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in order.items.all %}
+      <tr>
+        <td>{{ item.product }}</td>
+        <td class="center">{{ item.quantity }}</td>
+        <td class="num">{{ item.unit_sale_price|cop }}</td>
+        <td class="num"><strong>{{ item.line_total|cop }}</strong></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <table class="bottom-wrap">
+    <tr>
+      <td class="notes-box">
+        <div class="notes-card">
+          <div class="info-title" style="border-bottom:none; padding-bottom:0; margin-bottom:4px;">Observaciones de entrega</div>
+          {% if order.notes %}
+            <div>{{ order.notes }}</div>
+          {% else %}
+            <div style="color:#9ca3af;">Sin observaciones adicionales.</div>
+          {% endif %}
+        </div>
+      </td>
+      <td class="totals-box">
+        <table class="totals-table">
+          <tr>
+            <td class="label">Subtotal productos</td>
+            <td class="val">{{ order.products_total|cop }}</td>
+          </tr>
+          <tr>
+            <td class="label">Domicilio / Flete</td>
+            <td class="val">{{ order.delivery_fee|cop }}</td>
+          </tr>
+          <tr class="grand-total">
+            <td>Total contra entrega</td>
+            <td class="val">{{ order.grand_total|cop }}</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <div class="footer-note">
+    Comprobante interno de remisión y recaudo — Fábrica ERP. Verifique el producto y su estado al momento de recibir.
+  </div>
+</body>
+</html>
