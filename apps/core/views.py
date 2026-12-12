@@ -9,8 +9,6 @@ from django.utils import timezone
 from xhtml2pdf import pisa
 
 from inventory.models import Supply
-from logistics.models import DeliveryRecord
-from production.models import ProductionOrder
 from purchasing.models import Supplier
 from sales.models import Order
 from users.views import is_admin_user
@@ -45,8 +43,6 @@ def _resolve_date_range(request):
     end_date = None
     label = "Todo el historial"
 
-    # Si el usuario eligió un período predefinido explícito (hoy, semana, mes, etc.),
-    # tiene prioridad sobre fechas residuales en la URL.
     if raw_period in PRESET_PERIODS and raw_period != "all":
         period = raw_period
         if period == "today":
@@ -70,7 +66,9 @@ def _resolve_date_range(request):
             start_date = today.replace(month=1, day=1)
             end_date = today
             label = f"Este año ({start_date} al {end_date})"
-    elif raw_period == "custom" or (raw_period not in PRESET_PERIODS and (parsed_start or parsed_end)):
+    elif raw_period == "custom" or (
+        raw_period not in PRESET_PERIODS and (parsed_start or parsed_end)
+    ):
         start_date = parsed_start
         end_date = parsed_end
         if start_date and end_date and start_date > end_date:
@@ -105,37 +103,10 @@ def _build_summary_context(request, period, start_date, end_date, period_label, 
         (o.seller_profit_total for o in active_orders), Decimal("0.00")
     )
 
-    deliveries_qs = DeliveryRecord.objects.select_related("order").all()
-    if start_date:
-        deliveries_qs = deliveries_qs.filter(order__created_at__date__gte=start_date)
-    if end_date:
-        deliveries_qs = deliveries_qs.filter(order__created_at__date__lte=end_date)
-
-    collected_total = sum(
-        (
-            d.collected_amount
-            for d in deliveries_qs
-            if d.status == DeliveryRecord.DeliveryStatus.ENTREGADO
-        ),
-        Decimal("0.00"),
-    )
-    unsettled_courier_total = sum(
-        (
-            d.order.courier_fee
-            for d in deliveries_qs
-            if d.status == DeliveryRecord.DeliveryStatus.ENTREGADO
-            and not d.courier_settled
-        ),
-        Decimal("0.00"),
-    )
-
     suppliers = Supplier.objects.prefetch_related("purchases", "payments").filter(
         is_active=True
     )
     suppliers_debt = sum((s.pending_balance for s in suppliers), Decimal("0.00"))
-
-    prod_qs = ProductionOrder.objects.filter(status=ProductionOrder.Status.TERMINADA)
-    labor_total = sum((po.total_labor_cost for po in prod_qs), Decimal("0.00"))
 
     low_stock_supplies = [
         sp
@@ -152,10 +123,10 @@ def _build_summary_context(request, period, start_date, end_date, period_label, 
         "gross_sales": gross_sales,
         "factory_total": factory_total,
         "seller_profit_total": seller_profit_total,
-        "collected_total": collected_total,
-        "unsettled_courier_total": unsettled_courier_total,
+        "collected_total": Decimal("0.00"),
+        "unsettled_courier_total": Decimal("0.00"),
         "suppliers_debt": suppliers_debt,
-        "labor_total": labor_total,
+        "labor_total": Decimal("0.00"),
         "low_stock_supplies": low_stock_supplies,
     }
 

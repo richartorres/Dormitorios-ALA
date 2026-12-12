@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Taller & Fábrica ERP{% endblock %}</title>
+  <title>{% block title %}Fábrica ERP{% endblock %}</title>
   <style>
     :root {
       --bg: #f3f4f6;
@@ -220,15 +220,14 @@
     </div>
     <nav class="nav-links">
       {% if request.user.is_superuser or request.user.role == 'ADMIN' %}
-        <a class="nav-link" href="{% url 'core:summary' %}">Resumen</a>
-        <a class="nav-link" href="{% url 'sales:order_list' %}">Pedidos</a>
-        <a class="nav-link" href="{% url 'purchasing:dashboard' %}">Compras e Insumos</a>
-        <a class="nav-link" href="{% url 'production:dashboard' %}">Taller</a>
-        <a class="nav-link" href="{% url 'logistics:dashboard' %}">Entregas</a>
-        <a class="nav-link" href="/admin/">Admin</a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'summary' %}active{% endif %}" href="{% url 'core:summary' %}">Resumen</a>
+        <a class="nav-link {% if request.resolver_match.app_name == 'sales' %}active{% endif %}" href="{% url 'sales:order_list' %}">Pedidos</a>
+        <a class="nav-link {% if request.resolver_match.app_name == 'purchasing' %}active{% endif %}" href="{% url 'purchasing:dashboard' %}">Compras e Insumos</a>
+        <a class="nav-link {% if request.resolver_match.app_name == 'catalog' %}active{% endif %}" href="{% url 'catalog:dashboard' %}">Catálogo</a>
+        <a class="nav-link {% if request.resolver_match.app_name == 'users' %}active{% endif %}" href="{% url 'users:manage' %}">Usuarios</a>
       {% else %}
-        <a class="nav-link" href="{% url 'core:seller_portal' %}">Mis Ventas</a>
-        <a class="nav-link" href="{% url 'sales:order_create' %}">+ Nuevo Pedido</a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'seller_portal' %}active{% endif %}" href="{% url 'core:seller_portal' %}">Mis Ventas</a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'order_create' %}active{% endif %}" href="{% url 'sales:order_create' %}">+ Nuevo Pedido</a>
       {% endif %}
       <form method="post" action="{% url 'users:logout' %}" style="display:inline;">
         {% csrf_token %}

@@ -150,9 +150,6 @@
   </div>
   <div style="display:flex; gap:8px; flex-wrap:wrap;">
     <a class="btn-primary" href="{% url 'sales:order_create' %}">+ Nuevo pedido</a>
-    {% if is_admin %}
-      <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);" href="/admin/">Panel Admin</a>
-    {% endif %}
   </div>
 </div>
 

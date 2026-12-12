@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+{% block title %}Catálogo y Combos — Fábrica ERP{% endblock %}
+
+{% block extra_css %}
+<style>
+  .cat-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.55fr);
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 920px) {
+    .cat-layout { grid-template-columns: 1fr; }
+  }
+  .form-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+  @media (max-width: 560px) {
+    .form-grid-2 { grid-template-columns: 1fr; }
+  }
+  .form-grid-2 label { margin-top: 0; }
+  .mini-cat-form {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .mini-cat-form input {
+    margin-top: 0;
+    flex: 1;
+  }
+  .check-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    margin-top: 12px;
+    cursor: pointer;
+  }
+  .check-inline input {
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+  .filter-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .filter-row select,
+  .filter-row input[type="text"] {
+    width: auto;
+    min-width: 160px;
+    margin-top: 0;
+  }
+  .pill.off {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+  .sub-meta {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .row-actions {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .btn-sm {
+    padding: 5px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    text-decoration: none;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .btn-sm:hover { border-color: var(--accent); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Catálogo, variantes y combos</h1>
+    <div class="subtitle">Crea productos, medidas, colores y combos desde la web para que los vendedores los elijan rápido.</div>
+  </div>
+  <div class="card" style="padding: 10px 16px;">
+    <small style="margin-bottom:2px;">Ítems activos</small>
+    <strong style="font-size:18px;">{{ active_count }}</strong>
+  </div>
+</div>
+
+<div class="cat-layout">
+  <div>
+    <form method="post" class="card" style="margin-bottom:14px;">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_product">
+      {% if editing_product %}
+        <input type="hidden" name="product_id" value="{{ editing_product.id }}">
+      {% endif %}
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0;">
+          {% if editing_product %}Editar ítem #{{ editing_product.id }}{% else %}Nuevo producto o combo{% endif %}
+        </h3>
+        {% if editing_product %}
+          <a href="{% url 'catalog:dashboard' %}" class="btn-sm">Cancelar</a>
+        {% endif %}
+      </div>
+
+      <label for="id_category">Categoría</label>
+      <select id="id_category" name="category" required>
+        <option value="">-- Selecciona categoría --</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}"
+            {% if editing_product and editing_product.category_id == cat.id %}selected
+            {% elif not editing_product and selected_category_id == cat.id|stringformat:"s" %}selected{% endif %}>
+            {{ cat.name }}
+          </option>
+        {% endfor %}
+      </select>
+
+      <label for="id_name">Nombre / Combo y características</label>
+      <input
+        id="id_name"
+        type="text"
+        name="name"
+        required
+        value="{{ editing_product.name|default:'' }}"
+        placeholder="Ej. Combo doble base cama + espaldar nube + colchón doble pillow"
+      >
+
+      <div class="form-grid-2" style="margin-top:10px;">
+        <div>
+          <label for="id_size_label">Medida</label>
+          <input
+            id="id_size_label"
+            type="text"
+            name="size_label"
+            value="{{ editing_product.size_label|default:'' }}"
+            placeholder="Ej. 1.20 x 1.90 / 1.00 x 1.90"
+          >
+        </div>
+
+        <div>
+          <label for="id_color">Color / Acabado</label>
+          <input
+            id="id_color"
+            type="text"
+            name="color"
+            value="{{ editing_product.color|default:'' }}"
+            placeholder="Ej. Palo rosa, rojo, rosado"
+          >
+        </div>
+
+        <div>
+          <label for="id_public_price">Precio venta público ($)</label>
+          <input
+            id="id_public_price"
+            type="number"
+            name="public_price"
+            step="100"
+            min="0"
+            value="{{ editing_product.public_price|floatformat:0|default:'0' }}"
+          >
+        </div>
+
+        <div>
+          <label for="id_reseller_price">Precio revendedor / base ($)</label>
+          <input
+            id="id_reseller_price"
+            type="number"
+            name="reseller_price"
+            step="100"
+            min="0"
+            value="{{ editing_product.reseller_price|floatformat:0|default:'0' }}"
+          >
+        </div>
+
+        <div style="grid-column: 1 / -1;">
+          <label for="id_estimated_cost">Costo estimado fábrica ($)</label>
+          <input
+            id="id_estimated_cost"
+            type="number"
+            name="estimated_cost"
+            step="100"
+            min="0"
+            value="{{ editing_product.estimated_cost|floatformat:0|default:'0' }}"
+          >
+        </div>
+      </div>
+
+      <label class="check-inline">
+        <input type="checkbox" name="is_active" {% if not editing_product or editing_product.is_active %}checked{% endif %}>
+        Disponible para elegir en pedidos
+      </label>
+
+      <div style="margin-top:16px;">
+        <button type="submit" class="btn-primary">
+          {% if editing_product %}Guardar cambios{% else %}Agregar al catálogo{% endif %}
+        </button>
+      </div>
+    </form>
+
+    <form method="post" class="card">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_category">
+      <h3 style="margin:0 0 6px;">Nueva categoría</h3>
+      <div class="sub-meta">Ej. Bases cama, Espaldares, Colchones, Combos</div>
+      <div class="mini-cat-form">
+        <input type="text" name="category_name" required placeholder="Nombre de categoría">
+        <button type="submit" class="btn-sm">Crear</button>
+      </div>
+    </form>
+  </div>
+
+  <div>
+    <form method="get" class="filter-row card" style="padding:12px 14px;">
+      <select name="category">
+        <option value="">Todas las categorías</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if selected_category_id == cat.id|stringformat:"s" %}selected{% endif %}>
+            {{ cat.name }}
+          </option>
+        {% endfor %}
+      </select>
+      <input type="text" name="q" value="{{ search_q }}" placeholder="Buscar nombre o color...">
+      <button type="submit" class="btn-primary" style="padding:7px 12px;">Filtrar</button>
+      <a href="{% url 'catalog:dashboard' %}" class="btn-sm">Limpiar</a>
+    </form>
+
+    <div class="table-wrap" style="margin-bottom:0;">
+      <table>
+        <thead>
+          <tr>
+            <th>Producto / Combo</th>
+            <th>Precios</th>
+            <th>Estado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in products %}
+          <tr>
+            <td>
+              <strong>{{ p.name }}</strong><br>
+              <span class="sub-meta">
+                {{ p.category.name }}
+                {% if p.size_label %} · {{ p.size_label }}{% endif %}
+                {% if p.color %} · {{ p.color }}{% endif %}
+              </span>
+            </td>
+            <td>
+              <strong>{{ p.public_price|cop }}</strong><br>
+              <span class="sub-meta">Base: {{ p.reseller_price|cop }}</span>
+            </td>
+            <td>
+              {% if p.is_active %}
+                <span class="pill done">Activo</span>
+              {% else %}
+                <span class="pill off">Inactivo</span>
+              {% endif %}
+            </td>
+            <td>
+              <div class="row-actions">
+                <a href="{% url 'catalog:dashboard' %}?edit={{ p.id }}" class="btn-sm">Editar</a>
+                <form method="post" style="display:inline; margin:0;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_product">
+                  <input type="hidden" name="product_id" value="{{ p.id }}">
+                  <button type="submit" class="btn-sm">
+                    {% if p.is_active %}Ocultar{% else %}Activar{% endif %}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4" style="text-align:center; color:var(--muted); padding:20px;">
+              No hay productos ni combos registrados todavía.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

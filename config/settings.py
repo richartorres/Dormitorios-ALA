@@ -37,7 +37,7 @@ ALLOWED_HOSTS = []
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    # 'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -49,8 +49,8 @@ INSTALLED_APPS = [
     "sales.apps.SalesConfig",
     "inventory.apps.InventoryConfig",
     "purchasing.apps.PurchasingConfig",
-    "production.apps.ProductionConfig",
-    "logistics.apps.LogisticsConfig",
+    # "production.apps.ProductionConfig",
+    # "logistics.apps.LogisticsConfig",
 ]
 
 MIDDLEWARE = [
@@ -116,9 +116,9 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = 'en-us'
+LANGUAGE_CODE = 'es-co'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = 'America/Bogota'
 
 USE_I18N = True
 
