@@ -45,6 +45,12 @@ class Product(models.Model):
         default=Decimal("0.00"),
         verbose_name="Precio fábrica / revendedor",
     )
+    labor_cost = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        verbose_name="Mano de obra por unidad",
+    )
     estimated_cost = models.DecimalField(
         max_digits=12,
         decimal_places=2,
@@ -59,6 +65,77 @@ class Product(models.Model):
         verbose_name_plural = "Productos"
         ordering = ["category__name", "name"]
 
+    @property
+    def recipe_supplies_cost(self) -> Decimal:
+        total = Decimal("0.00")
+        for item in self.recipe_items.select_related("supply").all():
+            unit_cost = Decimal(str(item.supply.unit_cost or Decimal("0.00")))
+            qty = Decimal(str(item.quantity_per_unit or Decimal("0.00")))
+            total += unit_cost * qty
+        return total.quantize(Decimal("0.01"))
+
+    @property
+    def calculated_total_cost(self) -> Decimal:
+        labor = Decimal(str(self.labor_cost or Decimal("0.00")))
+        return (self.recipe_supplies_cost + labor).quantize(Decimal("0.01"))
+
+    def recalculate_estimated_cost(self, save: bool = False) -> Decimal:
+        if not self.pk:
+            return self.estimated_cost
+        total = self.calculated_total_cost
+        if total > Decimal("0.00"):
+            self.estimated_cost = total
+            if save:
+                type(self).objects.filter(pk=self.pk).update(
+                    estimated_cost=total,
+                    updated_at=self.updated_at,
+                )
+        return self.estimated_cost
+
     def __str__(self):
         details = " - ".join(filter(None, [self.size_label, self.color]))
         return f"{self.name} ({details})" if details else self.name
+
+
+class ProductSupply(models.Model):
+    """Define cuánto de cada insumo consume 1 unidad del producto (receta / BOM)."""
+
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name="recipe_items",
+        verbose_name="Producto",
+    )
+    supply = models.ForeignKey(
+        "inventory.Supply",
+        on_delete=models.PROTECT,
+        related_name="product_recipes",
+        verbose_name="Insumo",
+    )
+    quantity_per_unit = models.DecimalField(
+        max_digits=12,
+        decimal_places=4,
+        verbose_name="Cantidad por unidad (en unidad base del insumo)",
+    )
+
+    class Meta:
+        verbose_name = "Insumo de receta"
+        verbose_name_plural = "Insumos de receta"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["product", "supply"],
+                name="unique_supply_per_product_recipe",
+            )
+        ]
+
+    @property
+    def line_cost(self) -> Decimal:
+        unit_cost = Decimal(str(self.supply.unit_cost or Decimal("0.00")))
+        qty = Decimal(str(self.quantity_per_unit or Decimal("0.00")))
+        return (unit_cost * qty).quantize(Decimal("0.01"))
+
+    def __str__(self):
+        return (
+            f"{self.product.name} -> {self.quantity_per_unit} "
+            f"{self.supply.unit_name} de {self.supply.name}"
+        )

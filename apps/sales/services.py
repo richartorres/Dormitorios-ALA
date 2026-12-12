@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.utils import timezone
 from .models import Order, OrderItem
+from inventory.services import sync_order_inventory
 
 
 CLOSED_ORDER_STATUSES = (
@@ -115,13 +116,22 @@ def create_order_with_item(
     )
 
 
+@transaction.atomic
 def update_order_status(*, order: Order, new_status: str) -> Order:
-    """Actualiza el estado del pedido si es un estado válido."""
+    """Actualiza el estado del pedido si es un estado válido y sincroniza inventario."""
     valid_statuses = {choice[0] for choice in Order.Status.choices}
     if new_status not in valid_statuses:
         raise ValueError("Estado de pedido no válido.")
+
+    previous_status = order.status
     order.status = new_status
     order.save(update_fields=["status", "updated_at"])
+
+    sync_order_inventory(
+        order=order,
+        previous_status=previous_status,
+        new_status=new_status,
+    )
     return order
 
 

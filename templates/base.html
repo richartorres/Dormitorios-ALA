@@ -215,7 +215,7 @@
   <header class="topbar">
     <div class="brand">
       <span class="brand-dot"></span>
-      <span>FÁBRICA ERP</span>
+      <span>DORMITORIOS ALA</span>
       <span style="color:#9ca3af; font-weight:400; font-size:12px;">| {{ request.user.get_username }}</span>
     </div>
     <nav class="nav-links">
@@ -225,6 +225,7 @@
         <a class="nav-link {% if request.resolver_match.app_name == 'purchasing' %}active{% endif %}" href="{% url 'purchasing:dashboard' %}">Compras e Insumos</a>
         <a class="nav-link {% if request.resolver_match.app_name == 'catalog' %}active{% endif %}" href="{% url 'catalog:dashboard' %}">Catálogo</a>
         <a class="nav-link {% if request.resolver_match.app_name == 'users' %}active{% endif %}" href="{% url 'users:manage' %}">Usuarios</a>
+        <a class="nav-link {% if request.resolver_match.app_name == 'inventory' %}active{% endif %}" href="{% url 'inventory:dashboard' %}">Inventario</a>
       {% else %}
         <a class="nav-link {% if request.resolver_match.url_name == 'seller_portal' %}active{% endif %}" href="{% url 'core:seller_portal' %}">Mis Ventas</a>
         <a class="nav-link {% if request.resolver_match.url_name == 'order_create' %}active{% endif %}" href="{% url 'sales:order_create' %}">+ Nuevo Pedido</a>

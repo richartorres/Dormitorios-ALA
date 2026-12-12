@@ -1,0 +1,247 @@
+{% extends "base.html" %}
+{% load erp_tags %}
+
+{% block title %}Inventario y Recetas | Fábrica ERP{% endblock %}
+
+{% block extra_css %}
+<style>
+  .alert-count { color: #b45309; }
+  .pill-out { background: #fee2e2; color: #991b1b; }
+  .btn-danger-sm { padding: 2px 7px; font-size: 11px; color: #991b1b; border-color: #fecaca; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Inventario, Alertas y Recetas</h1>
+    <div class="subtitle">Control de existencias, salidas por entrega, reintegros por devolución y costeo por producto</div>
+  </div>
+  {% if is_admin %}
+    <a class="btn-primary" href="{% url 'purchasing:dashboard' %}">+ Registrar compra / abono</a>
+  {% endif %}
+</div>
+
+<div class="grid">
+  <div class="card highlight">
+    <small>Insumos activos</small>
+    <strong>{{ supplies|length }}</strong>
+  </div>
+  <div class="card">
+    <small>Alertas de stock bajo (≤ mínimo)</small>
+    <strong class="{% if low_stock_count > 0 %}alert-count{% endif %}">{{ low_stock_count }}</strong>
+  </div>
+  <div class="card">
+    <small>Movimientos recientes</small>
+    <strong>{{ recent_movements|length }}</strong>
+  </div>
+</div>
+
+{% if low_stock_supplies %}
+<div class="alert-err">
+  <strong>Atención de reposición:</strong> tienes {{ low_stock_count }} insumo(s) en o por debajo de su stock mínimo:
+  {% for s in low_stock_supplies %}
+    <strong>{{ s.name }}</strong> ({{ s.stock_quantity }} / mín. {{ s.min_stock }} {{ s.unit_name }}){% if not forloop.last %}, {% endif %}
+  {% endfor %}.
+</div>
+{% endif %}
+
+<h3>Stock actual de insumos</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Insumo</th>
+        <th>Stock actual</th>
+        <th>Stock mínimo</th>
+        <th>Costo unitario</th>
+        <th>Estado</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in supplies %}
+      <tr>
+        <td><strong>{{ s.name }}</strong></td>
+        <td>{{ s.stock_quantity }} {{ s.unit_name }}</td>
+        <td>{{ s.min_stock }} {{ s.unit_name }}</td>
+        <td>${{ s.unit_cost|floatformat:2 }}</td>
+        <td>
+          {% if s.stock_quantity <= 0 %}
+            <span class="pill pill-out">Agotado</span>
+          {% elif s.is_low_stock %}
+            <span class="pill">Reponer</span>
+          {% else %}
+            <span class="pill done">OK</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="5">No hay insumos registrados aún.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if is_admin %}
+<div class="grid-2">
+  <div class="card">
+    <h3 style="margin-top:0;">Ajuste manual de inventario</h3>
+    <div class="subtitle" style="margin-bottom:10px;">Usa valores positivos para sumar y negativos (ej. -2) para restar tras conteo físico.</div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="adjust_stock">
+      <label for="adj_supply">Insumo</label>
+      <select id="adj_supply" name="supply_id" required>
+        {% for s in supplies %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.stock_quantity }} {{ s.unit_name }})</option>
+        {% endfor %}
+      </select>
+
+      <label for="adj_delta">Cantidad a ajustar (en unidad base)</label>
+      <input id="adj_delta" type="text" name="delta" placeholder="Ej. -1.5 o 3" required>
+
+      <label for="adj_notes">Motivo / observación</label>
+      <input id="adj_notes" type="text" name="notes" placeholder="Ej. Conteo físico o merma">
+
+      <div style="margin-top:14px;">
+        <button type="submit" class="btn-primary">Aplicar ajuste</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0;">Mano de obra por producto</h3>
+    <div class="subtitle" style="margin-bottom:10px;">Define cuánto cuesta la mano de obra por unidad para calcular el costo real.</div>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="update_labor_cost">
+      <label for="labor_product">Producto</label>
+      <select id="labor_product" name="product_id" required>
+        {% for p in products %}
+          <option value="{{ p.id }}">{{ p }} (Mano de obra actual: ${{ p.labor_cost|floatformat:0 }})</option>
+        {% endfor %}
+      </select>
+
+      <label for="labor_cost_input">Mano de obra por unidad ($)</label>
+      <input id="labor_cost_input" type="text" name="labor_cost" placeholder="Ej. 15000" required>
+
+      <div style="margin-top:14px;">
+        <button type="submit" class="btn-primary">Guardar mano de obra</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:22px;">
+  <h3 style="margin-top:0;">Receta de insumos por producto (BOM)</h3>
+  <div class="subtitle" style="margin-bottom:10px;">Indica cuánto de cada insumo consume 1 unidad del producto (ej. 1.5 metros de chicle, 1 estructura).</div>
+  <form method="post" class="grid" style="margin-bottom:0;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="save_recipe_item">
+    <div>
+      <label for="rec_product">Producto</label>
+      <select id="rec_product" name="product_id" required>
+        {% for p in products %}
+          <option value="{{ p.id }}">{{ p }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="rec_supply">Insumo</label>
+      <select id="rec_supply" name="supply_id" required>
+        {% for s in supplies %}
+          <option value="{{ s.id }}">{{ s.name }} ({{ s.unit_name }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="rec_qty">Cantidad por unidad</label>
+      <input id="rec_qty" type="text" name="quantity_per_unit" placeholder="Ej. 1.5" required>
+    </div>
+    <div style="display:flex; align-items:flex-end;">
+      <button type="submit" class="btn-primary" style="width:100%;">Guardar en receta</button>
+    </div>
+  </form>
+</div>
+
+<h3>Recetas y costo estimado por producto</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Producto</th>
+        <th>Insumos en receta</th>
+        <th>Costo insumos</th>
+        <th>Mano de obra</th>
+        <th>Costo total</th>
+        <th>Venta pública</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for p in products %}
+      <tr>
+        <td><strong>{{ p }}</strong></td>
+        <td>
+          {% for item in p.recipe_items.all %}
+            <div style="margin-bottom:4px;">
+              {{ item.quantity_per_unit }} {{ item.supply.unit_name }} de <strong>{{ item.supply.name }}</strong>
+              <form method="post" style="display:inline; margin-left:6px;">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="remove_recipe_item">
+                <input type="hidden" name="recipe_item_id" value="{{ item.id }}">
+                <button type="submit" class="btn-ghost btn-danger-sm">Quitar</button>
+              </form>
+            </div>
+          {% empty %}
+            <span style="color:var(--muted);">Sin insumos asignados</span>
+          {% endfor %}
+        </td>
+        <td>${{ p.recipe_supplies_cost|floatformat:0 }}</td>
+        <td>${{ p.labor_cost|floatformat:0 }}</td>
+        <td><strong>${{ p.calculated_total_cost|floatformat:0 }}</strong></td>
+        <td>${{ p.public_price|floatformat:0 }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="6">No hay productos activos en el catálogo.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<h3>Historial de movimientos de inventario</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Tipo</th>
+        <th>Insumo</th>
+        <th>Cantidad</th>
+        <th>Pedido</th>
+        <th>Detalle</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in recent_movements %}
+      <tr>
+        <td>{{ m.created_at|date:"d/m/Y H:i" }}</td>
+        <td><span class="pill {% if m.quantity > 0 %}done{% endif %}">{{ m.get_movement_type_display }}</span></td>
+        <td><strong>{{ m.supply.name }}</strong></td>
+        <td><strong>{% if m.quantity > 0 %}+{% endif %}{{ m.quantity }}</strong> {{ m.supply.unit_name }}</td>
+        <td>{% if m.order_id %}#{{ m.order_id }}{% else %}-{% endif %}</td>
+        <td>{{ m.notes|default:"-" }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="6">Aún no hay movimientos registrados.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

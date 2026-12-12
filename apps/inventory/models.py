@@ -48,6 +48,10 @@ class Supply(models.Model):
         verbose_name_plural = "Insumos"
         ordering = ["name"]
 
+    @property
+    def is_low_stock(self) -> bool:
+        return self.stock_quantity <= self.min_stock
+
     def recalculate_unit_cost(self):
         if self.pack_size and self.pack_size > 0:
             self.unit_cost = self.last_pack_price / self.pack_size
@@ -65,7 +69,9 @@ class Supply(models.Model):
 class StockMovement(models.Model):
     class MovementType(models.TextChoices):
         COMPRA = "COMPRA", "Entrada por compra"
-        PRODUCCION = "PRODUCCION", "Salida por producción"
+        PRODUCCION = "PRODUCCION", "Salida por entrega / producción"
+        DEVOLUCION = "DEVOLUCION", "Reingreso por devolución"
+        NO_ENTREGADO = "NO_ENTREGADO", "Reingreso por no entregado"
         AJUSTE = "AJUSTE", "Ajuste de inventario"
 
     supply = models.ForeignKey(
@@ -74,8 +80,16 @@ class StockMovement(models.Model):
         related_name="movements",
         verbose_name="Insumo",
     )
+    order = models.ForeignKey(
+        "sales.Order",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="stock_movements",
+        verbose_name="Pedido asociado",
+    )
     movement_type = models.CharField(
-        max_length=15,
+        max_length=20,
         choices=MovementType.choices,
         verbose_name="Tipo de movimiento",
     )
@@ -93,4 +107,5 @@ class StockMovement(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.get_movement_type_display()} - {self.supply.name} ({self.quantity})"
+        order_ref = f" [Pedido #{self.order_id}]" if self.order_id else ""
+        return f"{self.get_movement_type_display()} - {self.supply.name} ({self.quantity}){order_ref}"
