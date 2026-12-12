@@ -25,7 +25,7 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
-    margin-bottom: 12px;
+    margin-bottom: 18px;
   }
   @media (max-width: 1080px) {
     .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -178,7 +178,7 @@
     </div>
   </div>
 
-  <div class="group-title">Ventas y producción</div>
+  <div class="group-title">Ventas y canales</div>
   <div class="grid-3">
     <div class="kpi primary">
       <div class="kpi-label">Ventas del período (productos)</div>
@@ -186,38 +186,52 @@
       <div class="kpi-sub">Total bruto en pedidos válidos</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Valor fábrica</div>
-      <div class="kpi-val">{{ factory_total|cop }}</div>
-      <div class="kpi-sub">Base de fábrica en ventas del período</div>
+      <div class="kpi-label">Venta directa de fábrica</div>
+      <div class="kpi-val">{{ direct_sales_total|cop }}</div>
+      <div class="kpi-sub">Pedidos directos al público en el período</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Ganancia neta vendedores</div>
-      <div class="kpi-val">{{ seller_profit_total|cop }}</div>
-      <div class="kpi-sub">Comisión/utilidad de ventas del período</div>
+      <div class="kpi-label">Base fábrica / Ganancia revendedores</div>
+      <div class="kpi-val">{{ factory_total|cop }}</div>
+      <div class="kpi-sub">Fábrica en revendedores: {{ reseller_factory_total|cop }} · Vendedores: {{ seller_profit_total|cop }}</div>
     </div>
   </div>
 
-  <div class="group-title">Caja, logística y costos</div>
-  <div class="grid-4">
+  <div class="group-title">Costos de producción y margen de fábrica</div>
+  <div class="grid-3">
     <div class="kpi">
-      <div class="kpi-label">Recaudado contra entrega</div>
-      <div class="kpi-val">{{ collected_total|cop }}</div>
-      <div class="kpi-sub">Cobros confirmados en entregas</div>
+      <div class="kpi-label">Insumos en pedidos del período</div>
+      <div class="kpi-val">{{ supplies_cost_total|cop }}</div>
+      <div class="kpi-sub">Costo según receta (BOM) de los ítems</div>
     </div>
     <div class="kpi">
-      <div class="kpi-label">Domicilios por liquidar</div>
+      <div class="kpi-label">Mano de obra del período</div>
+      <div class="kpi-val">{{ labor_total|cop }}</div>
+      <div class="kpi-sub">Costo de mano de obra de los productos</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Margen bruto de fábrica</div>
+      <div class="kpi-val">{{ factory_gross_margin|cop }}</div>
+      <div class="kpi-sub">Valor fábrica ({{ factory_total|cop }}) menos costo ({{ manufacturing_cost_total|cop }})</div>
+    </div>
+  </div>
+
+  <div class="group-title">Caja, logística y compromisos</div>
+  <div class="grid-3">
+    <div class="kpi">
+      <div class="kpi-label">Recaudado en entregas</div>
+      <div class="kpi-val">{{ collected_total|cop }}</div>
+      <div class="kpi-sub">Total cobrado en pedidos ENTREGADO</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Fletes / domiciliarios en entregas</div>
       <div class="kpi-val">{{ unsettled_courier_total|cop }}</div>
-      <div class="kpi-sub">Fletes pendientes de pago</div>
+      <div class="kpi-sub">Valor de domiciliario en pedidos ENTREGADO</div>
     </div>
     <div class="kpi">
       <div class="kpi-label">Deuda pendiente proveedores</div>
       <div class="kpi-val">{{ suppliers_debt|cop }}</div>
       <div class="kpi-sub">Saldo actual por pagar en insumos</div>
-    </div>
-    <div class="kpi">
-      <div class="kpi-label">Mano de obra (OP terminadas)</div>
-      <div class="kpi-val">{{ labor_total|cop }}</div>
-      <div class="kpi-sub">Costo de fabricación completada</div>
     </div>
   </div>
 </div>

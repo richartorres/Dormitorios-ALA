@@ -24,6 +24,17 @@ def _parse_decimal(raw_value: str, default: Decimal = Decimal("0.00")) -> Decima
         return default
 
 
+def _clean_qty(value) -> str:
+    """Formatea cantidades decimales sin ceros innecesarios a la derecha."""
+    if value is None:
+        return "0"
+    normalized = Decimal(str(value)).normalize()
+    text = format(normalized, "f")
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text.replace(".", ",")
+
+
 @login_required
 def inventory_dashboard(request):
     is_admin = _is_admin(request.user)
@@ -37,6 +48,67 @@ def inventory_dashboard(request):
         .select_related("category")
         .prefetch_related("recipe_items__supply")
     )
+
+    supplies_rows = [
+        {
+            "supply": s,
+            "stock_display": _clean_qty(s.stock_quantity),
+            "min_display": _clean_qty(s.min_stock),
+        }
+        for s in supplies
+    ]
+
+    low_stock_rows = [
+        {
+            "supply": s,
+            "stock_display": _clean_qty(s.stock_quantity),
+            "min_display": _clean_qty(s.min_stock),
+        }
+        for s in low_stock_supplies
+    ]
+
+    movement_rows = [
+        {
+            "movement": m,
+            "qty_display": _clean_qty(abs(Decimal(str(m.quantity or "0")))),
+            "is_positive": Decimal(str(m.quantity or "0")) > Decimal("0"),
+        }
+        for m in recent_movements
+    ]
+
+    products_summary = []
+    for p in products:
+        supplies_cost = p.recipe_supplies_cost
+        labor = Decimal(str(p.labor_cost or Decimal("0.00"))).quantize(Decimal("0.01"))
+        total_cost = (supplies_cost + labor).quantize(Decimal("0.01"))
+        reseller = Decimal(str(p.reseller_price or Decimal("0.00"))).quantize(Decimal("0.01"))
+        public = Decimal(str(p.public_price or Decimal("0.00"))).quantize(Decimal("0.01"))
+
+        recipe_rows = [
+            {
+                "id": item.id,
+                "qty_display": _clean_qty(item.quantity_per_unit),
+                "unit_name": item.supply.unit_name,
+                "supply_name": item.supply.name,
+                "line_cost": item.line_cost,
+            }
+            for item in p.recipe_items.all()
+        ]
+
+        products_summary.append(
+            {
+                "product": p,
+                "label": str(p),
+                "recipe_rows": recipe_rows,
+                "supplies_cost": supplies_cost,
+                "labor_cost": labor,
+                "total_cost": total_cost,
+                "reseller_price": reseller,
+                "public_price": public,
+                "margin_reseller": (reseller - total_cost).quantize(Decimal("0.01")),
+                "margin_public": (public - total_cost).quantize(Decimal("0.01")),
+            }
+        )
 
     if request.method == "POST":
         if not is_admin:
@@ -73,7 +145,7 @@ def inventory_dashboard(request):
 
             messages.success(
                 request,
-                f"Ajuste de {delta} {supply.unit_name} aplicado a '{supply.name}'.",
+                f"Ajuste de {_clean_qty(delta)} {supply.unit_name} aplicado a '{supply.name}'.",
             )
             return redirect("inventory:dashboard")
 
@@ -101,7 +173,7 @@ def inventory_dashboard(request):
 
             messages.success(
                 request,
-                f"Receta actualizada: {qty_per_unit} {supply.unit_name} de '{supply.name}' para {product.name}.",
+                f"Receta actualizada: {_clean_qty(qty_per_unit)} {supply.unit_name} de '{supply.name}' para {product.name}.",
             )
             return redirect("inventory:dashboard")
 
@@ -146,10 +218,14 @@ def inventory_dashboard(request):
         "inventory/dashboard.html",
         {
             "supplies": supplies,
+            "supplies_rows": supplies_rows,
             "low_stock_supplies": low_stock_supplies,
+            "low_stock_rows": low_stock_rows,
             "low_stock_count": len(low_stock_supplies),
             "recent_movements": recent_movements,
+            "movement_rows": movement_rows,
             "products": products,
+            "products_summary": products_summary,
             "is_admin": is_admin,
         },
     )

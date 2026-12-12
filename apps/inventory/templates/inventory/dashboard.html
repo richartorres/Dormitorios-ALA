@@ -8,6 +8,8 @@
   .alert-count { color: #b45309; }
   .pill-out { background: #fee2e2; color: #991b1b; }
   .btn-danger-sm { padding: 2px 7px; font-size: 11px; color: #991b1b; border-color: #fecaca; }
+  .margin-ok { color: #166534; font-weight: 600; }
+  .margin-bad { color: #991b1b; font-weight: 700; }
 </style>
 {% endblock %}
 
@@ -33,15 +35,15 @@
   </div>
   <div class="card">
     <small>Movimientos recientes</small>
-    <strong>{{ recent_movements|length }}</strong>
+    <strong>{{ movement_rows|length }}</strong>
   </div>
 </div>
 
-{% if low_stock_supplies %}
+{% if low_stock_rows %}
 <div class="alert-err">
   <strong>Atención de reposición:</strong> tienes {{ low_stock_count }} insumo(s) en o por debajo de su stock mínimo:
-  {% for s in low_stock_supplies %}
-    <strong>{{ s.name }}</strong> ({{ s.stock_quantity }} / mín. {{ s.min_stock }} {{ s.unit_name }}){% if not forloop.last %}, {% endif %}
+  {% for row in low_stock_rows %}
+    <strong>{{ row.supply.name }}</strong> ({{ row.stock_display }} / mín. {{ row.min_display }} {{ row.supply.unit_name }}){% if not forloop.last %}, {% endif %}
   {% endfor %}.
 </div>
 {% endif %}
@@ -59,16 +61,16 @@
       </tr>
     </thead>
     <tbody>
-      {% for s in supplies %}
+      {% for row in supplies_rows %}
       <tr>
-        <td><strong>{{ s.name }}</strong></td>
-        <td>{{ s.stock_quantity }} {{ s.unit_name }}</td>
-        <td>{{ s.min_stock }} {{ s.unit_name }}</td>
-        <td>${{ s.unit_cost|floatformat:2 }}</td>
+        <td><strong>{{ row.supply.name }}</strong></td>
+        <td>{{ row.stock_display }} {{ row.supply.unit_name }}</td>
+        <td>{{ row.min_display }} {{ row.supply.unit_name }}</td>
+        <td>${{ row.supply.unit_cost|floatformat:2 }}</td>
         <td>
-          {% if s.stock_quantity <= 0 %}
+          {% if row.supply.stock_quantity <= 0 %}
             <span class="pill pill-out">Agotado</span>
-          {% elif s.is_low_stock %}
+          {% elif row.supply.is_low_stock %}
             <span class="pill">Reponer</span>
           {% else %}
             <span class="pill done">OK</span>
@@ -94,8 +96,8 @@
       <input type="hidden" name="action" value="adjust_stock">
       <label for="adj_supply">Insumo</label>
       <select id="adj_supply" name="supply_id" required>
-        {% for s in supplies %}
-          <option value="{{ s.id }}">{{ s.name }} ({{ s.stock_quantity }} {{ s.unit_name }})</option>
+        {% for row in supplies_rows %}
+          <option value="{{ row.supply.id }}">{{ row.supply.name }} ({{ row.stock_display }} {{ row.supply.unit_name }})</option>
         {% endfor %}
       </select>
 
@@ -119,8 +121,8 @@
       <input type="hidden" name="action" value="update_labor_cost">
       <label for="labor_product">Producto</label>
       <select id="labor_product" name="product_id" required>
-        {% for p in products %}
-          <option value="{{ p.id }}">{{ p }} (Mano de obra actual: ${{ p.labor_cost|floatformat:0 }})</option>
+        {% for item in products_summary %}
+          <option value="{{ item.product.id }}">{{ item.label }} (Mano de obra actual: ${{ item.labor_cost|floatformat:0 }})</option>
         {% endfor %}
       </select>
 
@@ -136,23 +138,23 @@
 
 <div class="card" style="margin-bottom:22px;">
   <h3 style="margin-top:0;">Receta de insumos por producto (BOM)</h3>
-  <div class="subtitle" style="margin-bottom:10px;">Indica cuánto de cada insumo consume 1 unidad del producto (ej. 1.5 metros de chicle, 1 estructura).</div>
+  <div class="subtitle" style="margin-bottom:10px;">Indica cuánto de cada insumo consume 1 unidad del producto en su unidad base (ej. 1.5 metros, 18 tornillos).</div>
   <form method="post" class="grid" style="margin-bottom:0;">
     {% csrf_token %}
     <input type="hidden" name="action" value="save_recipe_item">
     <div>
       <label for="rec_product">Producto</label>
       <select id="rec_product" name="product_id" required>
-        {% for p in products %}
-          <option value="{{ p.id }}">{{ p }}</option>
+        {% for item in products_summary %}
+          <option value="{{ item.product.id }}">{{ item.label }}</option>
         {% endfor %}
       </select>
     </div>
     <div>
       <label for="rec_supply">Insumo</label>
       <select id="rec_supply" name="supply_id" required>
-        {% for s in supplies %}
-          <option value="{{ s.id }}">{{ s.name }} ({{ s.unit_name }})</option>
+        {% for row in supplies_rows %}
+          <option value="{{ row.supply.id }}">{{ row.supply.name }} ({{ row.supply.unit_name }})</option>
         {% endfor %}
       </select>
     </div>
@@ -166,7 +168,7 @@
   </form>
 </div>
 
-<h3>Recetas y costo estimado por producto</h3>
+<h3>Recetas, costos y márgenes por producto</h3>
 <div class="table-wrap">
   <table>
     <thead>
@@ -176,21 +178,24 @@
         <th>Costo insumos</th>
         <th>Mano de obra</th>
         <th>Costo total</th>
+        <th>Precio fábrica</th>
+        <th>Margen fábrica</th>
         <th>Venta pública</th>
+        <th>Margen público</th>
       </tr>
     </thead>
     <tbody>
-      {% for p in products %}
+      {% for p_row in products_summary %}
       <tr>
-        <td><strong>{{ p }}</strong></td>
+        <td><strong>{{ p_row.label }}</strong></td>
         <td>
-          {% for item in p.recipe_items.all %}
+          {% for r_item in p_row.recipe_rows %}
             <div style="margin-bottom:4px;">
-              {{ item.quantity_per_unit }} {{ item.supply.unit_name }} de <strong>{{ item.supply.name }}</strong>
+              {{ r_item.qty_display }} {{ r_item.unit_name }} de <strong>{{ r_item.supply_name }}</strong>
               <form method="post" style="display:inline; margin-left:6px;">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="remove_recipe_item">
-                <input type="hidden" name="recipe_item_id" value="{{ item.id }}">
+                <input type="hidden" name="recipe_item_id" value="{{ r_item.id }}">
                 <button type="submit" class="btn-ghost btn-danger-sm">Quitar</button>
               </form>
             </div>
@@ -198,14 +203,21 @@
             <span style="color:var(--muted);">Sin insumos asignados</span>
           {% endfor %}
         </td>
-        <td>${{ p.recipe_supplies_cost|floatformat:0 }}</td>
-        <td>${{ p.labor_cost|floatformat:0 }}</td>
-        <td><strong>${{ p.calculated_total_cost|floatformat:0 }}</strong></td>
-        <td>${{ p.public_price|floatformat:0 }}</td>
+        <td>${{ p_row.supplies_cost|floatformat:0 }}</td>
+        <td>${{ p_row.labor_cost|floatformat:0 }}</td>
+        <td><strong>${{ p_row.total_cost|floatformat:0 }}</strong></td>
+        <td>${{ p_row.reseller_price|floatformat:0 }}</td>
+        <td class="{% if p_row.margin_reseller < 0 %}margin-bad{% else %}margin-ok{% endif %}">
+          ${{ p_row.margin_reseller|floatformat:0 }}
+        </td>
+        <td>${{ p_row.public_price|floatformat:0 }}</td>
+        <td class="{% if p_row.margin_public < 0 %}margin-bad{% else %}margin-ok{% endif %}">
+          ${{ p_row.margin_public|floatformat:0 }}
+        </td>
       </tr>
       {% empty %}
       <tr>
-        <td colspan="6">No hay productos activos en el catálogo.</td>
+        <td colspan="9">No hay productos activos en el catálogo.</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -227,14 +239,14 @@
       </tr>
     </thead>
     <tbody>
-      {% for m in recent_movements %}
+      {% for m_row in movement_rows %}
       <tr>
-        <td>{{ m.created_at|date:"d/m/Y H:i" }}</td>
-        <td><span class="pill {% if m.quantity > 0 %}done{% endif %}">{{ m.get_movement_type_display }}</span></td>
-        <td><strong>{{ m.supply.name }}</strong></td>
-        <td><strong>{% if m.quantity > 0 %}+{% endif %}{{ m.quantity }}</strong> {{ m.supply.unit_name }}</td>
-        <td>{% if m.order_id %}#{{ m.order_id }}{% else %}-{% endif %}</td>
-        <td>{{ m.notes|default:"-" }}</td>
+        <td>{{ m_row.movement.created_at|date:"d/m/Y H:i" }}</td>
+        <td><span class="pill {% if m_row.is_positive %}done{% endif %}">{{ m_row.movement.get_movement_type_display }}</span></td>
+        <td><strong>{{ m_row.movement.supply.name }}</strong></td>
+        <td><strong>{% if m_row.is_positive %}+{% else %}-{% endif %}{{ m_row.qty_display }}</strong> {{ m_row.movement.supply.unit_name }}</td>
+        <td>{% if m_row.movement.order_id %}#{{ m_row.movement.order_id }}{% else %}-{% endif %}</td>
+        <td>{{ m_row.movement.notes|default:"-" }}</td>
       </tr>
       {% empty %}
       <tr>

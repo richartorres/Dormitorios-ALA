@@ -144,7 +144,7 @@
       {% if is_admin %}
         Seguimiento global de pedidos, ganancias por venta, estados y facturas PDF.
       {% else %}
-        Tus pedidos registrados, estado actual, ganancias netas y facturas PDF.
+        Tus pedidos de hoy y su estado actual, ganancias netas y facturas PDF.
       {% endif %}
     </div>
   </div>
@@ -198,13 +198,17 @@
 
     <div class="filter-actions">
       <button type="submit" class="btn-primary">Filtrar</button>
-      <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);" href="{% url 'sales:order_list' %}">Limpiar</a>
+      {% if is_admin %}
+        <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);" href="{% url 'sales:order_list' %}">Limpiar</a>
+      {% else %}
+        <a class="btn-ghost" style="color:var(--ink); border-color:var(--line);" href="{% url 'sales:order_list' %}?period=today&scope=all">Limpiar</a>
+      {% endif %}
     </div>
   </form>
 
   <div class="filter-status">
-    Vista: <strong>{{ scope_label|default:"Activos (en proceso)" }}</strong>
-    · Período activo: <strong>{{ period_label|default:"Todo el historial" }}</strong>
+    Vista: <strong>{{ scope_label|default:"Todos los pedidos" }}</strong>
+    · Período activo: <strong>{{ period_label|default:"Hoy" }}</strong>
   </div>
 </div>
 

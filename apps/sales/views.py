@@ -124,11 +124,22 @@ def _build_items_from_post(post_data, active_products_map: dict[int, Product]) -
 
 @login_required
 def order_list(request):
+    is_admin = _is_admin(request.user)
     base_qs = Order.objects.prefetch_related("items__product", "seller")
-    if not _is_admin(request.user):
+    if not is_admin:
         base_qs = base_qs.filter(seller=request.user)
 
-    period = request.GET.get("period", "all").strip() or "all"
+    has_query_params = bool(request.GET)
+    default_period = "all" if is_admin else "today"
+    default_scope = "active" if is_admin else "all"
+
+    if has_query_params:
+        period = (request.GET.get("period") or "all").strip()
+        raw_scope = (request.GET.get("scope") or "all").strip().lower()
+    else:
+        period = default_period
+        raw_scope = default_scope
+
     start_date = _parse_iso_date(request.GET.get("start_date", ""))
     end_date = _parse_iso_date(request.GET.get("end_date", ""))
 
@@ -144,8 +155,7 @@ def order_list(request):
     if status_filter not in valid_statuses:
         status_filter = ""
 
-    raw_scope = request.GET.get("scope", "active").strip().lower()
-    scope = raw_scope if raw_scope in {"active", "closed", "all"} else "active"
+    scope = raw_scope if raw_scope in {"active", "closed", "all"} else default_scope
 
     if status_filter:
         orders = period_orders.filter(status=status_filter)
@@ -172,7 +182,7 @@ def order_list(request):
             "period_label": period_label,
             "start_date": start_date,
             "end_date": end_date,
-            "is_admin": _is_admin(request.user),
+            "is_admin": is_admin,
             "orders_count": summary["orders_count"],
             "units_sold": units_sold,
             "total_sold": summary["total_sold"],

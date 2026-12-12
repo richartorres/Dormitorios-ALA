@@ -111,54 +111,86 @@
     <strong>Período consultado:</strong> {{ period_label }}
   </div>
 
-  <div class="section-title">Ventas y producción del período</div>
+  <div class="section-title">Ventas y canales del período</div>
   <table class="metrics-table">
     <thead>
       <tr>
         <th>Concepto</th>
-        <th class="num" style="width:150px;">Valor</th>
+        <th class="num" style="width:160px;">Valor</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td>Ventas del período (productos)</td>
+        <td>Ventas del período (productos en pedidos válidos)</td>
         <td class="num"><strong>{{ gross_sales|cop }}</strong></td>
       </tr>
       <tr>
-        <td>Valor fábrica</td>
+        <td>Venta directa de fábrica</td>
+        <td class="num">{{ direct_sales_total|cop }}</td>
+      </tr>
+      <tr>
+        <td>Base fábrica total del período</td>
         <td class="num">{{ factory_total|cop }}</td>
       </tr>
       <tr>
-        <td>Ganancia neta vendedores</td>
+        <td>Base fábrica en pedidos por revendedor</td>
+        <td class="num">{{ reseller_factory_total|cop }}</td>
+      </tr>
+      <tr>
+        <td>Ganancia neta vendedores / revendedores</td>
         <td class="num">{{ seller_profit_total|cop }}</td>
       </tr>
     </tbody>
   </table>
 
-  <div class="section-title">Caja, logística y costos</div>
+  <div class="section-title">Costos de producción y margen de fábrica</div>
   <table class="metrics-table">
     <thead>
       <tr>
         <th>Concepto</th>
-        <th class="num" style="width:150px;">Valor</th>
+        <th class="num" style="width:160px;">Valor</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td>Recaudado contra entrega</td>
+        <td>Insumos en pedidos del período (según receta BOM)</td>
+        <td class="num">{{ supplies_cost_total|cop }}</td>
+      </tr>
+      <tr>
+        <td>Mano de obra del período</td>
+        <td class="num">{{ labor_total|cop }}</td>
+      </tr>
+      <tr>
+        <td>Costo total de fabricación del período</td>
+        <td class="num">{{ manufacturing_cost_total|cop }}</td>
+      </tr>
+      <tr>
+        <td>Margen bruto de fábrica (base fábrica menos costo)</td>
+        <td class="num"><strong>{{ factory_gross_margin|cop }}</strong></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="section-title">Caja, logística y compromisos</div>
+  <table class="metrics-table">
+    <thead>
+      <tr>
+        <th>Concepto</th>
+        <th class="num" style="width:160px;">Valor</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Recaudado en entregas (pedidos ENTREGADO)</td>
         <td class="num">{{ collected_total|cop }}</td>
       </tr>
       <tr>
-        <td>Domicilios por liquidar</td>
+        <td>Fletes / domiciliarios en entregas (pedidos ENTREGADO)</td>
         <td class="num">{{ unsettled_courier_total|cop }}</td>
       </tr>
       <tr>
-        <td>Deuda pendiente proveedores</td>
+        <td>Deuda pendiente a proveedores</td>
         <td class="num">{{ suppliers_debt|cop }}</td>
-      </tr>
-      <tr>
-        <td>Mano de obra (OP terminadas)</td>
-        <td class="num">{{ labor_total|cop }}</td>
       </tr>
     </tbody>
   </table>

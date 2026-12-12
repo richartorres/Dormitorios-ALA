@@ -87,26 +87,98 @@ def _resolve_date_range(request):
 
 
 def _build_summary_context(request, period, start_date, end_date, period_label, today):
-    orders_qs = Order.objects.prefetch_related("items", "seller").all()
+    orders_qs = (
+        Order.objects.prefetch_related("items__product__recipe_items__supply")
+        .select_related("seller")
+        .all()
+    )
     if start_date:
         orders_qs = orders_qs.filter(created_at__date__gte=start_date)
     if end_date:
         orders_qs = orders_qs.filter(created_at__date__lte=end_date)
 
-    active_orders = orders_qs.exclude(
-        status__in=[Order.Status.DEVUELTO, Order.Status.NO_ENTREGADO]
+    active_orders = list(
+        orders_qs.exclude(
+            status__in=[Order.Status.DEVUELTO, Order.Status.NO_ENTREGADO]
+        )
+    )
+    delivered_orders = [
+        o for o in active_orders if o.status == Order.Status.ENTREGADO
+    ]
+
+    gross_sales = sum(
+        (Decimal(str(o.products_total or "0.00")) for o in active_orders),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
+
+    factory_total = sum(
+        (Decimal(str(o.factory_total or "0.00")) for o in active_orders),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
+
+    seller_profit_total = sum(
+        (Decimal(str(o.seller_profit_total or "0.00")) for o in active_orders),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
+
+    direct_sales_total = sum(
+        (
+            Decimal(str(o.products_total or "0.00"))
+            for o in active_orders
+            if o.sale_type == Order.SaleType.DIRECT
+        ),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
+
+    reseller_factory_total = sum(
+        (
+            Decimal(str(o.factory_total or "0.00"))
+            for o in active_orders
+            if o.sale_type == Order.SaleType.RESELLER
+        ),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
+
+    supplies_cost_total = Decimal("0.00")
+    labor_total = Decimal("0.00")
+
+    for order in active_orders:
+        for item in order.items.all():
+            qty = Decimal(str(item.quantity or "0"))
+            product = getattr(item, "product", None)
+            if not product:
+                continue
+            supplies_cost_total += (
+                Decimal(str(product.recipe_supplies_cost or "0.00")) * qty
+            )
+            labor_total += Decimal(str(product.labor_cost or "0.00")) * qty
+
+    supplies_cost_total = supplies_cost_total.quantize(Decimal("0.01"))
+    labor_total = labor_total.quantize(Decimal("0.01"))
+    manufacturing_cost_total = (supplies_cost_total + labor_total).quantize(
+        Decimal("0.01")
+    )
+    factory_gross_margin = (factory_total - manufacturing_cost_total).quantize(
+        Decimal("0.01")
     )
 
-    gross_sales = sum((o.products_total for o in active_orders), Decimal("0.00"))
-    factory_total = sum((o.factory_total for o in active_orders), Decimal("0.00"))
-    seller_profit_total = sum(
-        (o.seller_profit_total for o in active_orders), Decimal("0.00")
-    )
+    collected_total = sum(
+        (Decimal(str(o.grand_total or "0.00")) for o in delivered_orders),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
+
+    unsettled_courier_total = sum(
+        (Decimal(str(o.courier_fee or "0.00")) for o in delivered_orders),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
 
     suppliers = Supplier.objects.prefetch_related("purchases", "payments").filter(
         is_active=True
     )
-    suppliers_debt = sum((s.pending_balance for s in suppliers), Decimal("0.00"))
+    suppliers_debt = sum(
+        (Decimal(str(s.pending_balance or "0.00")) for s in suppliers),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
 
     low_stock_supplies = [
         sp
@@ -123,10 +195,15 @@ def _build_summary_context(request, period, start_date, end_date, period_label, 
         "gross_sales": gross_sales,
         "factory_total": factory_total,
         "seller_profit_total": seller_profit_total,
-        "collected_total": Decimal("0.00"),
-        "unsettled_courier_total": Decimal("0.00"),
+        "direct_sales_total": direct_sales_total,
+        "reseller_factory_total": reseller_factory_total,
+        "supplies_cost_total": supplies_cost_total,
+        "labor_total": labor_total,
+        "manufacturing_cost_total": manufacturing_cost_total,
+        "factory_gross_margin": factory_gross_margin,
+        "collected_total": collected_total,
+        "unsettled_courier_total": unsettled_courier_total,
         "suppliers_debt": suppliers_debt,
-        "labor_total": Decimal("0.00"),
         "low_stock_supplies": low_stock_supplies,
     }
 
