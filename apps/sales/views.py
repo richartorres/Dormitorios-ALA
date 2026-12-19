@@ -56,10 +56,14 @@ def _build_items_from_post(post_data, active_products_map: dict[int, Product]) -
     # 1. Ítems de catálogo (múltiples filas o campo único de compatibilidad)
     product_ids = post_data.getlist("product_id[]") or post_data.getlist("product_id")
     quantities = post_data.getlist("quantity[]") or post_data.getlist("quantity")
+    sale_prices = post_data.getlist("product_sale_price[]") or post_data.getlist(
+        "product_sale_price"
+    )
 
     if not product_ids and post_data.get("product"):
         product_ids = [post_data.get("product")]
         quantities = [post_data.get("quantity", "1")]
+        sale_prices = [post_data.get("product_sale_price", "")]
 
     for idx, raw_pid in enumerate(product_ids):
         pid_str = (raw_pid or "").strip()
@@ -73,12 +77,18 @@ def _build_items_from_post(post_data, active_products_map: dict[int, Product]) -
         if not product:
             continue
         qty = _parse_positive_int(quantities[idx] if idx < len(quantities) else "1", 1)
-        items_data.append(
-            {
-                "product": product,
-                "quantity": qty,
-            }
-        )
+
+        raw_sale = (sale_prices[idx] if idx < len(sale_prices) else "").strip()
+        item_payload = {
+            "product": product,
+            "quantity": qty,
+        }
+        if raw_sale != "":
+            item_payload["unit_sale_price"] = _parse_decimal(
+                raw_sale, product.public_price
+            )
+
+        items_data.append(item_payload)
 
     # 2. Ítems libres / extras (ej. "2 patas extra", "Almohadas")
     extra_descriptions = post_data.getlist("extra_description[]") or post_data.getlist(

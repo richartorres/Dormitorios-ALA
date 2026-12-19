@@ -66,7 +66,7 @@
   }
   .product-line-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 105px auto;
+    grid-template-columns: minmax(0, 1.8fr) 90px 135px auto;
     gap: 10px;
     align-items: end;
     background: var(--bg, #f9fafb);
@@ -167,7 +167,7 @@
 <div class="page-header">
   <div>
     <h1>Registrar Nuevo Pedido</h1>
-    <div class="subtitle">Combina productos del catálogo, agrega extras libres y registra los datos de entrega.</div>
+    <div class="subtitle">Combina productos del catálogo, ajusta tu precio de venta y agrega extras libres si aplica.</div>
   </div>
   <a class="btn-ghost" style="color:var(--ink); border-color:var(--line); text-decoration:none; background:var(--surface);" href="{% url 'sales:order_list' %}">← Volver a pedidos</a>
 </div>
@@ -219,6 +219,10 @@
           <div>
             <label class="line-label">Cantidad</label>
             <input type="number" name="quantity[]" class="js-product-qty" min="1" value="1">
+          </div>
+          <div>
+            <label class="line-label">Venta c/u ($)</label>
+            <input type="number" name="product_sale_price[]" class="js-product-sale" min="0" step="100" placeholder="Sugerido">
           </div>
           <button type="button" class="btn-remove js-remove-line" title="Quitar línea">✕</button>
         </div>
@@ -327,7 +331,7 @@
     </div>
 
     <p class="subtitle" style="margin-top:14px; line-height:1.45;">
-      Puedes combinar varios productos y agregar extras puntuales (como patas o almohadas). Si el flete supera lo cobrado al cliente, la diferencia descuenta la ganancia neta al guardar.
+      El campo <strong>Venta c/u ($)</strong> se precarga con el precio sugerido, pero puedes modificarlo libremente. La base que cobra fábrica no cambia.
     </p>
   </aside>
 </div>
@@ -352,6 +356,10 @@
     <div>
       <label class="line-label">Cantidad</label>
       <input type="number" name="quantity[]" class="js-product-qty" min="1" value="1">
+    </div>
+    <div>
+      <label class="line-label">Venta c/u ($)</label>
+      <input type="number" name="product_sale_price[]" class="js-product-sale" min="0" step="100" placeholder="Sugerido">
     </div>
     <button type="button" class="btn-remove js-remove-line" title="Quitar línea">✕</button>
   </div>
@@ -413,15 +421,19 @@
     productLinesContainer?.querySelectorAll(".product-line-row").forEach((row) => {
       const select = row.querySelector(".js-product-select");
       const qtyInput = row.querySelector(".js-product-qty");
+      const saleInput = row.querySelector(".js-product-sale");
       const opt = select?.options[select.selectedIndex];
       if (!opt || !opt.value) return;
 
       const qty = Math.max(1, Number(qtyInput?.value) || 1);
-      const pubPrice = Number(opt.dataset.publicPrice) || 0;
       const resPrice = Number(opt.dataset.resellerPrice) || 0;
+      const pubPrice = Number(opt.dataset.publicPrice) || 0;
 
-      itemsTotal += pubPrice * qty;
-      grossProfit += (pubPrice - resPrice) * qty;
+      const rawSale = (saleInput?.value || "").trim();
+      const salePrice = rawSale === "" ? pubPrice : Math.max(0, Number(rawSale) || 0);
+
+      itemsTotal += salePrice * qty;
+      grossProfit += (salePrice - resPrice) * qty;
     });
 
     extraLinesContainer?.querySelectorAll(".extra-line-row").forEach((row) => {
@@ -483,8 +495,10 @@
       if (remaining <= 1) {
         const sel = row.querySelector(".js-product-select");
         const qty = row.querySelector(".js-product-qty");
+        const sale = row.querySelector(".js-product-sale");
         if (sel) sel.value = "";
         if (qty) qty.value = "1";
+        if (sale) sale.value = "";
         updateSummaryPreview();
         return;
       }
@@ -497,7 +511,7 @@
   document.addEventListener("input", (event) => {
     if (
       event.target.matches(
-        ".js-product-select, .js-product-qty, .js-extra-desc, .js-extra-qty, .js-extra-sale, .js-extra-factory"
+        ".js-product-select, .js-product-qty, .js-product-sale, .js-extra-desc, .js-extra-qty, .js-extra-sale, .js-extra-factory"
       )
     ) {
       updateSummaryPreview();
@@ -506,6 +520,12 @@
 
   document.addEventListener("change", (event) => {
     if (event.target.matches(".js-product-select")) {
+      const row = event.target.closest(".product-line-row");
+      const saleInput = row?.querySelector(".js-product-sale");
+      const opt = event.target.options[event.target.selectedIndex];
+      if (saleInput) {
+        saleInput.value = opt && opt.value ? (opt.dataset.publicPrice || "") : "";
+      }
       updateSummaryPreview();
     }
   });

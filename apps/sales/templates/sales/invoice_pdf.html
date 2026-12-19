@@ -232,7 +232,7 @@
     <tbody>
       {% for item in order.items.all %}
       <tr>
-        <td>{{ item.product }}</td>
+        <td>{{ item.display_name|default:item.custom_description|default:item.product }}</td>
         <td class="center">{{ item.quantity }}</td>
         <td class="num">{{ item.unit_sale_price|cop }}</td>
         <td class="num"><strong>{{ item.line_total|cop }}</strong></td>

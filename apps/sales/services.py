@@ -51,23 +51,24 @@ def create_order_with_items(
             raise ValueError("Cada ítem debe tener un producto o una descripción libre.")
 
         if product is not None:
-            unit_sale_price = entry.get("unit_sale_price")
-            unit_factory_price = entry.get("unit_factory_price")
-            if unit_sale_price is None:
-                unit_sale_price = product.public_price
-            if unit_factory_price is None:
-                unit_factory_price = product.reseller_price
-        else:
+            raw_sale = entry.get("unit_sale_price")
             unit_sale_price = (
-                entry.get("unit_sale_price")
-                if entry.get("unit_sale_price") is not None
-                else Decimal("0.00")
+                Decimal(str(raw_sale))
+                if raw_sale is not None
+                else product.public_price
             )
-            unit_factory_price = (
-                entry.get("unit_factory_price")
-                if entry.get("unit_factory_price") is not None
-                else Decimal("0.00")
-            )
+            if unit_sale_price < Decimal("0.00"):
+                raise ValueError("El precio de venta no puede ser negativo.")
+
+            # El precio base de fábrica siempre se congela desde el catálogo
+            unit_factory_price = product.reseller_price
+        else:
+            raw_sale = entry.get("unit_sale_price")
+            raw_factory = entry.get("unit_factory_price")
+            unit_sale_price = Decimal(str(raw_sale if raw_sale is not None else "0.00"))
+            unit_factory_price = Decimal(str(raw_factory if raw_factory is not None else "0.00"))
+            if unit_sale_price < Decimal("0.00") or unit_factory_price < Decimal("0.00"):
+                raise ValueError("Los precios de los ítems libres no pueden ser negativos.")
 
         OrderItem.objects.create(
             order=order,
